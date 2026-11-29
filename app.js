@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.1.0';
+const VERSION='2.1.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -380,7 +380,12 @@ let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toast
 /* ---------- start ---------- */
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+let swReg=null;
+if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r;r.update().catch(()=>{})}).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&swReg)swReg.update().catch(()=>{})})}
+$('#upd').onclick=async()=>{toast('Checking for update…');try{if(swReg)await swReg.update();const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 doSync(false);
 }
