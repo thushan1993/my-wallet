@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MY WALLET</title>
+<meta name="theme-color" content="#0a2540">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MY WALLET">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, a personal ledger in your pocket — numbers first.
+   IDEA: an atlas plate of your money; deep-sea band holds the figures, white sheet below.
+   PICTURE: the big "income minus spending" figure, then Tabby and loans tiles, then the monthly chart.
+   COLOUR and TYPE: deep sea #0a2540, sky #8fd3ff, white, signal pink #ff5c8a; Hanken Grotesk 300 large + 500.
+   LAYOUT: phone first — one column, bottom tab bar with a big + in the middle; two columns on wide screens. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1b2e);--ink:light-dark(#10213a,#eaf2fb);--mute:light-dark(#5b6b80,#9fb0c4);
+--line:light-dark(#e3e9f0,#20324b);--soft:light-dark(#f4f7fb,#132540);--card:light-dark(#ffffff,#0f2038);
+--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;
+--inc:light-dark(#257de0,#338ced);--exp:light-dark(#f47230,#e76624);--snd:light-dark(#00b894,#00a888);--grid:light-dark(#e9eef4,#1d2f47);
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
+body{padding-bottom:calc(78px + var(--sb))}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.top{background:var(--sea);color:#fff;padding:calc(14px + var(--st)) max(4vw,16px) 22px}
+.wrap{max-width:1100px;margin:0 auto}
+.pad{padding:18px max(4vw,16px)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-weight:300;font-size:clamp(28px,7vw,44px);line-height:1.05;margin:0}
+h2{font-size:22px;font-weight:600;margin:0}
+h3{font-size:18px;font-weight:600;margin:0}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+.brand{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--sky);margin-bottom:4px}
+.nav{display:flex;align-items:center;gap:6px;margin-top:14px;flex-wrap:wrap}
+.nav button.ar{width:40px;height:40px;border-radius:10px;border:1px solid #24466d;background:none;color:#fff;font-size:18px}
+.mnav{display:flex;align-items:center;gap:6px;flex:1 1 100%}.nav .seg{flex:1 1 auto}.nav .seg button{flex:1}.nav .lbl{flex:1;text-align:center;font-weight:500;white-space:nowrap}
+.dsel{flex:1 1 auto;min-height:44px;border-radius:10px;border:1px solid #24466d;background:#0f3157;color:#fff;padding:0 10px}
+.seg{display:inline-flex;background:#0f3157;border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;color:#cfe3f7;padding:0 12px;min-height:38px;border-radius:9px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:var(--sea);font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}
+.bal small{display:block;color:#b9cde3;font-size:14px}
+.bal b{display:block;font-weight:300;font-size:clamp(38px,11vw,64px);line-height:1.04;white-space:nowrap;letter-spacing:-.02em}
+.bal .chg{font-size:14px;color:var(--sky);margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #24466d;margin-top:16px}
+.kpis div{padding:12px 8px 2px 0}.kpis div+div{padding-left:10px;border-left:1px solid #24466d}
+.kpis small{display:block;color:#b9cde3;font-size:12px;white-space:nowrap}
+.kpis b{display:block;font-size:clamp(15px,4.4vw,24px);font-weight:500;white-space:nowrap}
+.kpis em{font-style:normal;font-size:12px;color:#b9cde3}
+.sw{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:#fff;color:#10213a;border-radius:16px;padding:14px 16px;border:0;text-align:left}
+.tile small{display:block;color:#5b6b80;font-size:13px}
+.tile b{display:block;font-size:clamp(19px,5.6vw,30px);font-weight:500;line-height:1.2;white-space:nowrap}
+.tile p{margin:2px 0 0;color:#5b6b80;font-size:13px}
+.meter{height:7px;border-radius:4px;background:#eef3f8;margin-top:8px;overflow:hidden}.meter i{display:block;height:100%;background:#1b64be;border-radius:4px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.card{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--card)}
+.card .note{margin:2px 0 10px;color:var(--mute);font-size:14px}
+.legend{display:flex;gap:12px;font-size:13px;color:var(--mute);flex-wrap:wrap;margin-bottom:6px}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:9px;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:2;line-height:1.45}
+.cats{display:grid;gap:11px}
+.cat .lb{display:flex;justify-content:space-between;gap:8px;font-size:15px;flex-wrap:wrap}
+.cat .lb span:last-child{white-space:nowrap;color:var(--mute)}
+.cat .tr{height:9px;background:var(--soft);border-radius:5px;margin-top:5px;overflow:hidden}
+.cat .tr i{display:block;height:100%;border-radius:5px;background:var(--exp)}.cat.ln .tr i{background:var(--inc)}
+.empty{color:var(--mute);font-size:15px;padding:12px 0}
+/* add form */
+.types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.types button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:left;padding:6px 12px;font-size:15px;line-height:1.2}
+.types button small{display:block;color:var(--mute);font-size:12px}
+.types button[aria-pressed=true]{border-color:var(--pink);box-shadow:inset 0 0 0 1px var(--pink);background:light-dark(#fff3f6,#2a1a2c)}
+.f{display:grid;gap:12px;margin-top:14px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.f input,.f select,.in{min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);width:100%}
+.amt{font-size:28px!important;font-weight:500;min-height:60px!important}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cur{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:3px}
+.cur button{border:0;background:none;min-height:42px;border-radius:9px;color:var(--mute);font-weight:500}
+.cur button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px #0002}
+.go{min-height:52px;border:0;border-radius:14px;background:var(--pink);color:#fff;font-weight:600;font-size:17px;width:100%}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:0 14px}
+.btn.pk{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.link{border:0;background:none;color:light-dark(#1b64be,#7cb9ff);padding:6px 0;text-decoration:underline;text-underline-offset:3px;font-size:15px}
+/* list */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.filters input{flex:1 1 200px}.filters select{flex:1 1 130px}
+.filters input,.filters select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
+.day{font-size:13px;color:var(--mute);margin:16px 0 4px;font-weight:600}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 4px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.item .a{text-align:right;white-space:nowrap;font-weight:500;font-variant-numeric:tabular-nums}
+.item .a.in{color:light-dark(#1b64be,#7cb9ff)}.item .a.out{color:light-dark(#c24d10,#ff9a66)}
+.item .d{color:var(--mute);font-size:14px;grid-column:1/-1}
+.tag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 9px;background:var(--soft);margin-right:6px;white-space:nowrap}
+.mini{width:100%;border-collapse:collapse;font-size:15px}
+.mini td,.mini th{padding:9px 4px;border-bottom:1px solid var(--line);text-align:left}
+.mini th{font-weight:500;color:var(--mute);font-size:13px}.num{text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px}
+.chips span{border:1px solid var(--line);border-radius:99px;padding:3px 4px 3px 12px;font-size:14px;display:inline-flex;align-items:center}
+.chips button{border:0;background:none;width:32px;height:32px;color:var(--mute);font-size:16px}
+.set{display:grid;gap:10px}
+.steps{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:15px}.steps li{margin:4px 0}
+code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:light-dark(#ffffffee,#0d1b2eee);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);
+ display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + var(--sb));z-index:5}
+.tabs button{border:0;background:none;color:var(--mute);font-size:11px;display:grid;justify-items:center;gap:2px;min-height:50px;padding:4px 0}
+.tabs button svg{width:24px;height:24px}
+.tabs button[aria-current=true]{color:var(--ink);font-weight:600}
+.tabs .plus span{width:52px;height:52px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 8px 20px -6px #ff5c8a99}
+.tabs .plus svg{width:28px;height:28px}
+.view{display:none}.view.on{display:block}
+.toast{position:fixed;left:50%;bottom:calc(92px + var(--sb));transform:translateX(-50%);background:var(--sea);color:#fff;padding:10px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:9;box-shadow:0 10px 30px #0006;max-width:92vw}
+.toast button{border:0;background:none;color:var(--sky);font-weight:600;min-height:36px}
+.sync{font-size:12px;color:#cfe3f7;border:1px solid #24466d;border-radius:99px;padding:3px 10px;background:none;white-space:nowrap}
+.sync i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sky);margin-right:6px;vertical-align:1px}.sync.bad i{background:var(--pink)}.sync.off i{background:#6c86a3}
+@media(min-width:820px){.mnav{flex:0 1 340px}.nav .seg,.dsel{flex:0 0 auto}.hero{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}.tiles{grid-template-columns:minmax(0,1fr)}.grid.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.types{grid-template-columns:repeat(4,minmax(0,1fr))}#v-add .wrap,#v-set .wrap{max-width:720px}}
+@media(prefers-reduced-motion:no-preference){.cat .tr i,.meter i{transition:width .5s ease}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<main id="v-home" class="view on">
+<header class="top"><div class="wrap">
+  <div class="brand">MY WALLET</div>
+  <div class="row"><h1 id="title">This month</h1><button class="sync off" id="syncPill"><i></i>On this phone</button></div>
+  <div class="nav">
+    <div class="mnav"><button class="ar" id="prev" aria-label="Previous">‹</button><span class="lbl" id="plabel"></span><button class="ar" id="next" aria-label="Next">›</button></div>
+    <div class="seg" id="periodSeg"><button data-p="month">Month</button><button data-p="year">Year</button><button data-p="all">All</button></div>
+    <select class="dsel" id="viewSel" aria-label="Currency view"><option value="ALL_AED">All in AED</option><option value="ALL_LKR">All in LKR</option><option value="AED">AED only</option><option value="LKR">LKR only</option></select>
+  </div>
+  <div class="hero">
+    <div>
+      <div class="bal"><small id="balLbl">Income minus spending</small><b id="bal">—</b><div class="chg" id="balChg"></div></div>
+      <div class="kpis">
+        <div><small><span class="sw" style="background:#338ced"></span>Income</small><b id="kIn">—</b><em id="kInC"></em></div>
+        <div><small><span class="sw" style="background:#f47230"></span>Spending</small><b id="kOut">—</b><em id="kOutC"></em></div>
+        <div><small><span class="sw" style="background:#00b894"></span>Sent to SL</small><b id="kSnd">—</b><em id="kSndC"></em></div>
+      </div>
+    </div>
+    <div class="tiles">
+      <button class="tile" data-go="more"><small>Tabby to pay</small><b id="tOwe">—</b><p id="tOweP"></p></button>
+      <button class="tile" data-go="more"><small>Loans to collect</small><b id="lOwe">—</b><p id="lOweP"></p><div class="meter"><i id="lMeter" style="width:0"></i></div></button>
+    </div>
+  </div>
+</div></header>
+<div class="pad"><div class="wrap grid g2">
+  <section class="card">
+    <h3>Month by month</h3><p class="note" id="trendNote"></p>
+    <div class="legend"><span><span class="sw" style="background:var(--inc)"></span>Income</span><span><span class="sw" style="background:var(--exp)"></span>Spending</span><span><span class="sw" style="background:var(--snd)"></span>Sent to SL</span></div>
+    <div class="fig" id="trend"><svg></svg><div class="tip"></div></div>
+  </section>
+  <section class="card"><h3>Where your spending went</h3><p class="note" id="catNote"></p><div class="cats" id="cats"></div></section>
+</div></div>
+</main>
+
+<!-- ADD -->
+<main id="v-add" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap">
+  <div class="row"><h2 id="fTitle">Add an entry</h2><button class="link" id="cancelEdit" hidden>Cancel</button></div>
+  <div class="types" id="types" style="margin-top:14px"></div>
+  <form class="f" id="form" autocomplete="off">
+    <label>Amount<input class="amt" id="fAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
+    <div class="cur" id="curSeg"><button type="button" data-c="AED">AED</button><button type="button" data-c="LKR">LKR</button></div>
+    <label id="wCat">Category<select id="fCat"></select></label>
+    <label id="wPer" hidden>Person<input id="fPer" list="people" maxlength="40" placeholder="Name"><datalist id="people"></datalist></label>
+    <label id="wRecv" hidden>LKR received in Sri Lanka (optional)<input id="fRecv" type="number" min="0" step="1" inputmode="decimal" placeholder="e.g. 486000"></label>
+    <div class="two"><label>Date<input id="fDate" type="date" required></label><label>Note<input id="fNote" maxlength="120" placeholder="Optional"></label></div>
+    <button class="go" id="fGo">Save</button>
+    <button type="button" class="btn" id="fDel" hidden style="color:light-dark(#c24d10,#ff9a66)">Delete this entry</button>
+  </form>
+</div></div></main>
+
+<!-- ENTRIES -->
+<main id="v-list" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap">
+  <h2 id="listTitle">Entries</h2>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Search notes, people, categories">
+    <select id="fType"><option value="">All types</option></select>
+    <select id="fCurF"><option value="">Both currencies</option><option>AED</option><option>LKR</option></select>
+  </div>
+  <div id="rows"></div><div id="more"></div>
+  <p class="small mute" id="skipped"></p>
+</div></div></main>
+
+<!-- LOANS & TABBY -->
+<main id="v-more" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap grid g2">
+  <section class="card"><div class="row"><h3>Loans by person</h3><button class="btn" data-quick="lout">+ Loan</button></div>
+    <p class="note">Each loan stays in its own currency. Tap a person to add a repayment.</p><div class="cats" id="loans"></div></section>
+  <section class="card"><div class="row"><h3>Tabby</h3><button class="btn pk" id="payTabby">Pay Tabby</button></div>
+    <p class="note" id="tabbyNote"></p><table class="mini" id="tabby"></table></section>
+  <section class="card"><div class="row"><h3>Sent to Sri Lanka</h3><button class="btn" data-quick="xfer">+ Transfer</button></div>
+    <p class="note" id="xferNote"></p><table class="mini" id="xfers"></table></section>
+</div></div></main>
+
+<!-- SETTINGS -->
+<main id="v-set" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap set">
+  <h2>Settings</h2>
+  <section class="card set"><h3>Exchange rate</h3>
+    <div class="row" style="justify-content:flex-start"><span>1 AED =</span><input class="in" id="rate" type="number" min="0.01" step="0.01" inputmode="decimal" style="width:110px">LKR</div>
+    <button class="link" id="useRate" hidden style="justify-self:start"></button></section>
+  <section class="card set"><h3>Categories</h3>
+    <div class="small mute">Spending</div><div class="chips" id="chOut"></div>
+    <div class="row"><input class="in" id="newOut" placeholder="New spending category" maxlength="40" style="flex:1"><button class="btn" id="addOut">Add</button></div>
+    <div class="small mute" style="margin-top:8px">Income</div><div class="chips" id="chIn"></div>
+    <div class="row"><input class="in" id="newIn" placeholder="New income category" maxlength="40" style="flex:1"><button class="btn" id="addIn">Add</button></div></section>
+  <section class="card set"><h3>Google Sheet sync (optional)</h3>
+    <p class="mute" style="margin:0;font-size:15px">Keep a copy of everything in your Google Sheet, and add rows there from a computer. Needs a one-time setup on a computer, about 5 minutes. The steps are in the guide that came with the app.</p>
+    <label>Sync link (Apps Script web app URL)<input class="in" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Secret word (same as in the script)<input class="in" id="sKey" placeholder="Your secret word"></label>
+    <div class="row" style="justify-content:flex-start"><button class="btn pk" id="sSave">Save and sync now</button><button class="btn" id="sOff">Turn off</button></div>
+    <p class="small mute" id="sNote"></p></section>
+  <section class="card set"><h3>Backup</h3>
+    <p class="mute" style="margin:0;font-size:15px">Your data lives on this phone. Save a backup file now and then, for example to iCloud Drive.</p>
+    <div class="row" style="justify-content:flex-start"><button class="btn" id="bExp">Save backup file</button><label class="btn" style="display:inline-flex;align-items:center;color:inherit;font-size:16px">Restore from file<input type="file" id="bImp" accept=".json,application/json" hidden></label></div></section>
+  <section class="card set"><h3>Install on iPhone</h3>
+    <ol class="steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open MY WALLET from your home screen. It works without internet.</li></ol></section>
+  <section class="card set"><h3>Start fresh</h3><p class="mute" style="margin:0;font-size:15px">Deletes every entry on this phone. Your Google Sheet is not touched.</p>
+    <button class="btn" id="wipe" style="justify-self:start">Delete all data on this phone</button></section>
+  <p class="small mute">MY WALLET · version <span id="ver"></span></p>
+</div></div></main>
+
+<nav class="tabs" id="tabs">
+  <button data-v="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Home</button>
+  <button data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Entries</button>
+  <button data-v="add" class="plus" aria-label="Add entry"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Loans &amp; Tabby</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</nav>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden>Undo</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
