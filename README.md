@@ -34,5 +34,16 @@ The app must be on an https address before Safari can install it. The easiest wa
 After this, every entry you add on the phone goes into the sheet, and any rows you add in the sheet show up on the phone.
 Anyone who has both the link and the secret word can read your sheet, so keep them private.
 
+## How to record your month
+Accounts (Settings > Accounts): **AED Card**, **LKR Bank**, **Tabby** (credit card). You can add more cards or accounts.
+- Salary: **Income** into AED Card.
+- Last month's Tabby bill: **Card payment** from AED Card to Tabby.
+- Money sent home: **Transfer** from AED Card to LKR Bank. Put the rupees that arrived in *Amount received*.
+- Bills (WiFi, DU), wife's online orders, online settlements: **Expense** paid with AED Card.
+- Shopping with Tabby: **Expense** paid with Tabby. It is added to "Tabby to pay".
+- Money to Amma: **Expense** from LKR Bank, category "Amma / family".
+- Loans: **Loan given** / **Loan repaid** from the right account, with the person's name.
+Whatever is left in AED Card at the end of the month carries to the next month on its own.
+
 ## Backup
 Go to Settings > **Save backup file** and save it to iCloud Drive now and then. If you change phones, use **Restore from file**.

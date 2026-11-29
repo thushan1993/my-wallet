@@ -129,6 +129,23 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
 .sync i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sky);margin-right:6px;vertical-align:1px}.sync.bad i{background:var(--pink)}.sync.off i{background:#6c86a3}
 @media(min-width:820px){.mnav{flex:0 1 340px}.nav .seg,.dsel{flex:0 0 auto}.hero{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}.tiles{grid-template-columns:minmax(0,1fr)}.grid.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.types{grid-template-columns:repeat(4,minmax(0,1fr))}#v-add .wrap,#v-set .wrap{max-width:720px}}
 @media(prefers-reduced-motion:no-preference){.cat .tr i,.meter i{transition:width .5s ease}}
+.accts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.acct{background:#fff;color:#10213a;border-radius:16px;padding:12px 14px;border:0;text-align:left}
+.acct small{display:block;color:#5b6b80;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct b{display:block;font-size:clamp(18px,5vw,26px);font-weight:500;line-height:1.2;white-space:nowrap}
+.acct p{margin:0;color:#5b6b80;font-size:12px}.acct.cr b{color:#c24d10}
+.wf{display:grid;gap:2px}
+.wfr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.wfr .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}
+.wfr .bk{grid-column:1/-1;height:8px;position:relative;background:var(--soft);border-radius:4px}
+.wfr .bk i{position:absolute;top:0;bottom:0;border-radius:4px}
+.wfr.tot{border-bottom:0;font-weight:600}.wfr.tot .v{font-size:18px}
+.wfr .s{grid-column:1/-1;color:var(--mute);font-size:13px;margin-top:-2px}
+.amtrow{display:flex;gap:8px;align-items:center}.amtrow input{flex:1}.curtag{font-weight:600;font-size:18px;color:var(--mute);min-width:44px}
+.in.sm{min-height:38px;width:auto;font-size:15px}
+.ac{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr);gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.ac .full{grid-column:1/-1;display:flex;gap:8px;align-items:end}.ac .full label{flex:1}
+@media(max-width:420px){.ac{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ac>label:first-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -141,26 +158,20 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
   <div class="nav">
     <div class="mnav"><button class="ar" id="prev" aria-label="Previous">‹</button><span class="lbl" id="plabel"></span><button class="ar" id="next" aria-label="Next">›</button></div>
     <div class="seg" id="periodSeg"><button data-p="month">Month</button><button data-p="year">Year</button><button data-p="all">All</button></div>
-    <select class="dsel" id="viewSel" aria-label="Currency view"><option value="ALL_AED">All in AED</option><option value="ALL_LKR">All in LKR</option><option value="AED">AED only</option><option value="LKR">LKR only</option></select>
   </div>
   <div class="hero">
     <div>
-      <div class="bal"><small id="balLbl">Income minus spending</small><b id="bal">—</b><div class="chg" id="balChg"></div></div>
-      <div class="kpis">
-        <div><small><span class="sw" style="background:#338ced"></span>Income</small><b id="kIn">—</b><em id="kInC"></em></div>
-        <div><small><span class="sw" style="background:#f47230"></span>Spending</small><b id="kOut">—</b><em id="kOutC"></em></div>
-        <div><small><span class="sw" style="background:#00b894"></span>Sent to SL</small><b id="kSnd">—</b><em id="kSndC"></em></div>
-      </div>
+      <div class="bal"><small id="balLbl">Left to carry to next month</small><b id="bal">—</b><div class="chg" id="balChg"></div></div>
     </div>
-    <div class="tiles">
-      <button class="tile" data-go="more"><small>Tabby to pay</small><b id="tOwe">—</b><p id="tOweP"></p></button>
-      <button class="tile" data-go="more"><small>Loans to collect</small><b id="lOwe">—</b><p id="lOweP"></p><div class="meter"><i id="lMeter" style="width:0"></i></div></button>
-    </div>
+    <div class="accts" id="accts"></div>
   </div>
 </div></header>
 <div class="pad"><div class="wrap grid g2">
+  <section class="card"><h3 id="wfTitle">Salary plan</h3><p class="note" id="wfNote"></p><div class="wf" id="wf"></div></section>
+  <section class="card"><h3 id="lkTitle">LKR bank account</h3><p class="note" id="lkNote"></p><div class="wf" id="lk"></div></section>
   <section class="card">
-    <h3>Month by month</h3><p class="note" id="trendNote"></p>
+    <div class="row"><h3>Month by month</h3><select class="in sm" id="viewSel" aria-label="Show in"><option value="ALL_AED">In AED</option><option value="ALL_LKR">In LKR</option></select></div>
+    <p class="note" id="trendNote"></p>
     <div class="legend"><span><span class="sw" style="background:var(--inc)"></span>Income</span><span><span class="sw" style="background:var(--exp)"></span>Spending</span><span><span class="sw" style="background:var(--snd)"></span>Sent to SL</span></div>
     <div class="fig" id="trend"><svg></svg><div class="tip"></div></div>
   </section>
@@ -173,11 +184,15 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
   <div class="row"><h2 id="fTitle">Add an entry</h2><button class="link" id="cancelEdit" hidden>Cancel</button></div>
   <div class="types" id="types" style="margin-top:14px"></div>
   <form class="f" id="form" autocomplete="off">
-    <label>Amount<input class="amt" id="fAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
-    <div class="cur" id="curSeg"><button type="button" data-c="AED">AED</button><button type="button" data-c="LKR">LKR</button></div>
+    <label><span id="amtLbl">Amount</span><div class="amtrow"><input class="amt" id="fAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" required><span class="curtag" id="curTag">AED</span></div></label>
+    <div class="two" id="acctRow">
+      <label id="wFrom"><span id="fromLbl">From</span><select id="fFrom"></select></label>
+      <label id="wTo"><span id="toLbl">To</span><select id="fTo"></select></label>
+    </div>
+    <label id="wRecv" hidden><span id="recvLbl">Amount received</span><input id="fRecv" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <p class="small mute" id="recvNote" hidden></p>
     <label id="wCat">Category<select id="fCat"></select></label>
     <label id="wPer" hidden>Person<input id="fPer" list="people" maxlength="40" placeholder="Name"><datalist id="people"></datalist></label>
-    <label id="wRecv" hidden>LKR received in Sri Lanka (optional)<input id="fRecv" type="number" min="0" step="1" inputmode="decimal" placeholder="e.g. 486000"></label>
     <div class="two"><label>Date<input id="fDate" type="date" required></label><label>Note<input id="fNote" maxlength="120" placeholder="Optional"></label></div>
     <button class="go" id="fGo">Save</button>
     <button type="button" class="btn" id="fDel" hidden style="color:light-dark(#c24d10,#ff9a66)">Delete this entry</button>
@@ -190,18 +205,19 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
   <div class="filters">
     <input id="q" type="search" placeholder="Search notes, people, categories">
     <select id="fType"><option value="">All types</option></select>
-    <select id="fCurF"><option value="">Both currencies</option><option>AED</option><option>LKR</option></select>
+    <select id="fAcct"><option value="">All accounts</option></select>
   </div>
   <div id="rows"></div><div id="more"></div>
   <p class="small mute" id="skipped"></p>
 </div></div></main>
 
-<!-- LOANS & TABBY -->
+<!-- LOANS & CARDS -->
 <main id="v-more" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap grid g2">
+  <section class="card"><div class="row"><h3>Credit cards</h3></div>
+    <p class="note">Bought on the card this month, paid from next salary.</p><div id="cards"></div></section>
   <section class="card"><div class="row"><h3>Loans by person</h3><button class="btn" data-quick="lout">+ Loan</button></div>
-    <p class="note">Each loan stays in its own currency. Tap a person to add a repayment.</p><div class="cats" id="loans"></div></section>
-  <section class="card"><div class="row"><h3>Tabby</h3><button class="btn pk" id="payTabby">Pay Tabby</button></div>
-    <p class="note" id="tabbyNote"></p><table class="mini" id="tabby"></table></section>
+    <p class="note">Tap a person to add a repayment. Each loan stays in its own currency.</p><div class="cats" id="loans"></div></section>
+  <section class="card"><div class="row"><h3>Money to family</h3></div><p class="note" id="famNote"></p><table class="mini" id="fam"></table></section>
   <section class="card"><div class="row"><h3>Sent to Sri Lanka</h3><button class="btn" data-quick="xfer">+ Transfer</button></div>
     <p class="note" id="xferNote"></p><table class="mini" id="xfers"></table></section>
 </div></div></main>
@@ -209,6 +225,10 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
 <!-- SETTINGS -->
 <main id="v-set" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap set">
   <h2>Settings</h2>
+  <section class="card set"><h3>Accounts</h3>
+    <p class="mute small" style="margin:0">A bank account holds money. A credit card (like Tabby) shows how much you have to pay. Starting balance is what was in it before your first entry.</p>
+    <div id="acctList" class="set"></div>
+    <button class="btn" id="addAcct" style="justify-self:start">+ Add account or card</button></section>
   <section class="card set"><h3>Exchange rate</h3>
     <div class="row" style="justify-content:flex-start"><span>1 AED =</span><input class="in" id="rate" type="number" min="0.01" step="0.01" inputmode="decimal" style="width:110px">LKR</div>
     <button class="link" id="useRate" hidden style="justify-self:start"></button></section>
@@ -217,18 +237,21 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
     <div class="row"><input class="in" id="newOut" placeholder="New spending category" maxlength="40" style="flex:1"><button class="btn" id="addOut">Add</button></div>
     <div class="small mute" style="margin-top:8px">Income</div><div class="chips" id="chIn"></div>
     <div class="row"><input class="in" id="newIn" placeholder="New income category" maxlength="40" style="flex:1"><button class="btn" id="addIn">Add</button></div></section>
+  <section class="card set"><h3>Sample month</h3>
+    <p class="mute" style="margin:0;font-size:15px">Fills last month and this month with an example: salary 4,800 AED, Tabby bill 1,000, 3,000 AED sent home at 90, bills, loans and money to Amma. You can remove it with one tap.</p>
+    <div class="row" style="justify-content:flex-start"><button class="btn pk" id="sampleAdd">Load sample month</button><button class="btn" id="sampleDel">Remove sample</button></div></section>
   <section class="card set"><h3>Google Sheet sync (optional)</h3>
-    <p class="mute" style="margin:0;font-size:15px">Keep a copy of everything in your Google Sheet, and add rows there from a computer. Needs a one-time setup on a computer, about 5 minutes. The steps are in the guide that came with the app.</p>
+    <p class="mute" style="margin:0;font-size:15px">Keep a copy of everything in your Google Sheet. You set this up once on a computer, and it takes about 5 minutes. The steps are in the README on GitHub.</p>
     <label>Sync link (Apps Script web app URL)<input class="in" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
     <label>Secret word (same as in the script)<input class="in" id="sKey" placeholder="Your secret word"></label>
     <div class="row" style="justify-content:flex-start"><button class="btn pk" id="sSave">Save and sync now</button><button class="btn" id="sOff">Turn off</button></div>
     <p class="small mute" id="sNote"></p></section>
   <section class="card set"><h3>Backup</h3>
-    <p class="mute" style="margin:0;font-size:15px">Your data lives on this phone. Save a backup file now and then, for example to iCloud Drive.</p>
+    <p class="mute" style="margin:0;font-size:15px">Your data is saved on this phone. Every now and then, save a backup file to iCloud Drive.</p>
     <div class="row" style="justify-content:flex-start"><button class="btn" id="bExp">Save backup file</button><label class="btn" style="display:inline-flex;align-items:center;color:inherit;font-size:16px">Restore from file<input type="file" id="bImp" accept=".json,application/json" hidden></label></div></section>
   <section class="card set"><h3>Install on iPhone</h3>
-    <ol class="steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open MY WALLET from your home screen. It works without internet.</li></ol></section>
-  <section class="card set"><h3>Start fresh</h3><p class="mute" style="margin:0;font-size:15px">Deletes every entry on this phone. Your Google Sheet is not touched.</p>
+    <ol class="steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open MY WALLET from your home screen. It works without internet.</li></ol></section>
+  <section class="card set"><h3>Start fresh</h3><p class="mute" style="margin:0;font-size:15px">This deletes every entry on this phone. Your Google Sheet stays as it is.</p>
     <button class="btn" id="wipe" style="justify-self:start">Delete all data on this phone</button></section>
   <p class="small mute">MY WALLET · version <span id="ver"></span></p>
 </div></div></main>
@@ -237,8 +260,8 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
   <button data-v="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Home</button>
   <button data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Entries</button>
   <button data-v="add" class="plus" aria-label="Add entry"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
-  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Loans &amp; Tabby</button>
-  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Cards &amp; loans</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden>Undo</button></div>
 
