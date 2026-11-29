@@ -7,7 +7,7 @@
  */
 const SECRET = 'change-this-word';
 const SHEET_NAME = '';   // leave empty to use the first tab
-const HEAD = ['Date','Type','Amount','Currency','Account','To account','Category','Person','LKR received','Note','ID'];
+const HEAD = ['Date','Type','Amount','Currency','Account','To account','Category','Person','LKR received','Note','Installments','ID'];
 
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();

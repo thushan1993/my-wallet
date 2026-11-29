@@ -194,6 +194,17 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
       <label><span id="recvLbl">Amount received</span><input id="fRecv" type="number" min="0" step="0.01" inputmode="decimal"></label>
     </div>
     <p class="small mute" id="recvNote" hidden></p>
+    <div id="wPlan" hidden class="set" style="gap:10px">
+      <label>How will you pay this card?<select id="fPlan">
+        <option value="1">Full amount next month</option>
+        <option value="4n">Split in 4: 1st part now, then 3 monthly</option>
+        <option value="4">Split in 4 monthly, from next month</option>
+        <option value="3">Split in 3 monthly, from next month</option>
+        <option value="6">Split in 6 monthly, from next month</option>
+        <option value="12">Split in 12 monthly, from next month</option></select></label>
+      <label id="wFirst" hidden>Pay the 1st part now from<select id="fFirst"></select></label>
+      <p class="small mute" id="planNote" style="margin:0"></p>
+    </div>
     <label id="wCat">Category<select id="fCat"></select></label>
     <label id="wPer" hidden>Person<input id="fPer" list="people" maxlength="40" placeholder="Name"><datalist id="people"></datalist></label>
     <div class="two"><label>Date<input id="fDate" type="date" required></label><label>Note<input id="fNote" maxlength="120" placeholder="Optional"></label></div>
