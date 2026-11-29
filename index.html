@@ -189,7 +189,10 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
       <label id="wFrom"><span id="fromLbl">From</span><select id="fFrom"></select></label>
       <label id="wTo"><span id="toLbl">To</span><select id="fTo"></select></label>
     </div>
-    <label id="wRecv" hidden><span id="recvLbl">Amount received</span><input id="fRecv" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <div class="two" id="wRecv" hidden>
+      <label>Today's rate (1 AED = ? LKR)<input id="fRate" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label><span id="recvLbl">Amount received</span><input id="fRecv" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    </div>
     <p class="small mute" id="recvNote" hidden></p>
     <label id="wCat">Category<select id="fCat"></select></label>
     <label id="wPer" hidden>Person<input id="fPer" list="people" maxlength="40" placeholder="Name"><datalist id="people"></datalist></label>
