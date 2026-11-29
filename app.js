@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.0.0';
+const VERSION='2.1.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -9,7 +9,7 @@ const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 /* ---------- state ---------- */
 const DEF_ACCTS=[{id:'aed',name:'AED Card',cur:'AED',type:'bank',start:0},{id:'lkr',name:'LKR Bank',cur:'LKR',type:'bank',start:0},{id:'tabby',name:'Tabby',cur:'AED',type:'credit',start:0}];
 const DEF={rate:90,accts:DEF_ACCTS,
-  catsOut:['Food & groceries','Rent','WiFi','DU bill','Wife online purchases','Online settlements','Amma / family','Transport','Shopping','Health','Eating out','Other'],
+  catsOut:['Food & groceries','Rent','WiFi','DU bill','Wife online purchases','Online settlements','Amma / family','Sri Lanka home','Transport','Shopping','Health','Eating out','Other'],
   catsIn:['Salary','Bonus','Freelance','Gifts','Refunds','Other'],syncUrl:'',syncKey:''};
 let S={...DEF,...LSget('mb-settings',{})};if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
 let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,note,ts,sample?}
@@ -111,7 +111,7 @@ function renderHome(){
   const f=flowsFor(ab,r);
   $('#balLbl').textContent=ui.period==='month'?'Left to carry to next month':'Left in your AED account';
   $('#bal').textContent=money(close,'AED');
-  $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample month in Settings';
+  $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample year in Settings';
   // account tiles
   $('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,end);const cr=a.type==='credit';
     return`<button class="acct${cr&&b<-0.004?' cr':''}" data-go="more"><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'to pay':'nothing owed'):'balance'}</p></button>`}).join('');
@@ -291,23 +291,35 @@ const addCat=(k,inp)=>{const v=$(inp).value.trim();if(!v)return;if(S[k].some(x=>
 $('#addOut').onclick=()=>addCat('catsOut','#newOut');$('#addIn').onclick=()=>addCat('catsIn','#newIn');
 $('#newOut').onkeydown=e=>{if(e.key==='Enter')addCat('catsOut','#newOut')};$('#newIn').onkeydown=e=>{if(e.key==='Enter')addCat('catsIn','#newIn')};
 
-/* sample month: last month's Tabby shopping, this month's salary flow */
-function sampleEntries(){const y=now.getFullYear(),m=now.getMonth(),d=(mm,dd)=>iso(new Date(y,mm,dd));
-  const aed=firstBank('AED'),lkr=firstBank('LKR'),tab=(credits()[0]||{}).id;if(!tab||!lkr)return[];let n=0;
-  const mk=(date,kind,amount,acct,x={})=>({id:'smp'+(n++)+uid(),date,kind,amount,acct,to:'',recv:0,cat:'',person:'',note:'',ts:Date.now()+n,sample:true,...x});
-  return[
-    mk(d(m-1,4),'out',380,tab,{cat:'Food & groceries',note:'Carrefour'}),mk(d(m-1,9),'out',250,tab,{cat:'Shopping',note:'Shoes'}),
-    mk(d(m-1,15),'out',210,tab,{cat:'Food & groceries',note:'Lulu'}),mk(d(m-1,23),'out',160,tab,{cat:'Eating out'}),
-    mk(d(m,1),'in',4800,aed,{cat:'Salary',note:'Monthly salary'}),
-    mk(d(m,1),'pay',1000,aed,{to:tab,note:'Last month Tabby bill'}),
-    mk(d(m,2),'xfer',3000,aed,{to:lkr,recv:270000,note:'Rate 90'}),
-    mk(d(m,3),'out',150,aed,{cat:'WiFi',note:'Home WiFi'}),mk(d(m,5),'out',125,aed,{cat:'DU bill',note:'Mobile'}),
-    mk(d(m,8),'lout',200,aed,{person:'Nimal',note:'Loan in Dubai'}),mk(d(m,10),'out',180,aed,{cat:'Wife online purchases',note:'Noon order'}),
-    mk(d(m,12),'out',95,aed,{cat:'Online settlements',note:'Amazon'}),
-    mk(d(m,6),'out',50000,lkr,{cat:'Amma / family',note:'For Amma'}),mk(d(m,14),'lout',25000,lkr,{person:'Kamal',note:'Loan in Sri Lanka'}),
-    mk(d(m,7),'out',320,tab,{cat:'Food & groceries',note:'This month on Tabby'}),mk(d(m,13),'out',140,tab,{cat:'Shopping'})]}
+/* sample year: January 2026 to today, following Thushan's monthly flow */
+function sampleEntries(){const aed=firstBank('AED'),lkr=firstBank('LKR'),tab=(credits()[0]||{}).id;if(!tab||!lkr)return[];
+  let seed=20260101;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const R=(a,b,st=5)=>Math.round((a+rnd()*(b-a))/st)*st;let n=0;const out=[],lim=today();
+  const mk=(y,m,dd,kind,amount,acct,x={})=>{const date=iso(new Date(y,m,dd));if(date<=lim)out.push({id:'smp'+(n++)+uid(),date,kind,amount,acct,to:'',recv:0,cat:'',person:'',note:'',ts:Date.now()+n,sample:true,...x})};
+  const shop=[['Food & groceries','Carrefour'],['Food & groceries','Lulu'],['Shopping','Clothes'],['Eating out','Dinner'],['Food & groceries','Spinneys'],['Health','Pharmacy'],['Shopping','Home items']];
+  const tabbyBuys=(y,m)=>{let tot=0;const k=3+Math.floor(rnd()*3);for(let i=0;i<k;i++){const [c,nt]=shop[Math.floor(rnd()*shop.length)],v=R(90,320);tot+=v;mk(y,m,4+i*5,'out',v,tab,{cat:c,note:nt+' (Tabby)'})}return tot};
+  let prevTabby=tabbyBuys(2025,11);
+  const lastM=now.getFullYear()>2026?11:now.getMonth();
+  for(let m=0;m<=lastM;m++){const y=2026;
+    mk(y,m,1,'in',4800,aed,{cat:'Salary',note:'Monthly salary'});
+    const bonus=m===6?1500:0;if(bonus)mk(y,m,1,'in',bonus,aed,{cat:'Bonus',note:'Mid-year bonus'});
+    mk(y,m,1,'pay',prevTabby,aed,{to:tab,note:'Last month Tabby bill'});
+    const wifi=150,du=R(100,170),wife=R(80,300),online=R(30,150);
+    const loanOut=m===1?300:m===7?250:0,loanBack=(m===3||m===4)?150:m===9?250:0;
+    const room=4800+bonus-prevTabby-(wifi+du+wife+online)-loanOut-R(80,260);
+    const send=Math.max(2000,Math.min(3200+bonus,Math.floor(room/100)*100)),rt=Math.round((88.5+rnd()*3)*100)/100;
+    mk(y,m,2,'xfer',send,aed,{to:lkr,recv:Math.round(send*rt),note:'Rate '+rt});
+    mk(y,m,3,'out',wifi,aed,{cat:'WiFi',note:'Home WiFi'});mk(y,m,5,'out',du,aed,{cat:'DU bill',note:'Mobile'});
+    mk(y,m,10,'out',wife,aed,{cat:'Wife online purchases',note:'Noon / Amazon order'});mk(y,m,12,'out',online,aed,{cat:'Online settlements',note:'Online payment'});
+    if(m===1)mk(y,m,8,'lout',300,aed,{person:'Nimal',note:'Loan in Dubai'});if(m===3||m===4)mk(y,m,20,'lin',150,aed,{person:'Nimal',note:'Paid back'});
+    if(m===7)mk(y,m,9,'lout',250,aed,{person:'Ruwan',note:'Loan in Dubai'});if(m===9)mk(y,m,18,'lin',250,aed,{person:'Ruwan',note:'Paid back'});
+    mk(y,m,6,'out',m===3?75000:50000,lkr,{cat:'Amma / family',note:m===3?'For Amma, Avurudu':'For Amma'});
+    mk(y,m,15,'out',R(8000,14000,500),lkr,{cat:'Sri Lanka home',note:'Home bills, Sri Lanka'});
+    if(m===2)mk(y,m,14,'lout',25000,lkr,{person:'Kamal',note:'Loan in Sri Lanka'});if(m===5)mk(y,m,20,'lin',10000,lkr,{person:'Kamal',note:'Paid back'});if(m===8)mk(y,m,20,'lin',15000,lkr,{person:'Kamal',note:'Paid back'});
+    prevTabby=tabbyBuys(y,m)}
+  return out}
 $('#sampleAdd').onclick=()=>{if(E.some(e=>e.sample)){toast('Sample is already loaded');return}const s=sampleEntries();if(!s.length){toast('Add an LKR bank and a credit card first');return}
-  E.push(...s);saveE();ui.period='month';ui.y=now.getFullYear();ui.m=now.getMonth();toast('Sample month loaded');go('home')};
+  E.push(...s);saveE();ui.period='month';ui.y=now.getFullYear();ui.m=now.getMonth();toast('Sample year loaded');go('home')};
 $('#sampleDel').onclick=()=>{const n=E.filter(e=>e.sample).length;E=E.filter(e=>!e.sample);saveE();toast(n?'Sample removed':'No sample to remove');render()};
 
 $('#bExp').onclick=async()=>{const data=JSON.stringify({app:'my-wallet',version:VERSION,saved:new Date().toISOString(),entries:E,settings:{...S,syncKey:''}},null,1);
