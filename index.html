@@ -206,7 +206,9 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
       <p class="small mute" id="planNote" style="margin:0"></p>
     </div>
     <label id="wCat">Category<select id="fCat"></select></label>
+    <label id="wCatO" hidden>What is it?<input id="fCatO" maxlength="40" placeholder="Type it, e.g. Gym, Gift for friend"></label>
     <label id="wPer" hidden>Person<input id="fPer" list="people" maxlength="40" placeholder="Name"><datalist id="people"></datalist></label>
+    <div id="perChips" class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:-4px"></div>
     <div class="two"><label>Date<input id="fDate" type="date" required></label><label>Note<input id="fNote" maxlength="120" placeholder="Optional"></label></div>
     <button class="go" id="fGo">Save</button>
     <button type="button" class="btn" id="fDel" hidden style="color:light-dark(#c24d10,#ff9a66)">Delete this entry</button>

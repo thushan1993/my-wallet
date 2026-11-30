@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.8.0';
+const VERSION='2.9.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -80,7 +80,7 @@ function go(v){ui.view=v;document.querySelectorAll('.view').forEach(x=>x.classLi
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);
   const q=e.target.closest('[data-quick]');if(q){ui.edit=null;ui.kind=q.dataset.quick;go('add');
-    if(q.dataset.person)$('#fPer').value=q.dataset.person;if(q.dataset.to){$('#fTo').value=q.dataset.to;syncForm()}
+    if(q.dataset.person){$('#fPer').value=q.dataset.person;perChips()}if(q.dataset.to){$('#fTo').value=q.dataset.to;syncForm()}
     if(q.dataset.from){$('#fFrom').value=q.dataset.from;syncForm()}if(q.dataset.amt)$('#fAmt').value=q.dataset.amt;$('#fAmt').focus()}});
 function render(){nowStrip();if(ui.view==='home')renderHome();else if(ui.view==='list')renderList();else if(ui.view==='more')renderMore();else if(ui.view==='set')renderSet();syncPill()}
 
@@ -267,10 +267,21 @@ function fillForm(defaults){const k=ui.kind;document.querySelectorAll('#types bu
   $('#fFrom').innerHTML=opts(fromList,fv);$('#fTo').innerHTML=opts(toList,tv);
   $('#wTo').hidden=!two;$('#fAmt').min=k==='open'?'':'0';$('#amtLbl').textContent=k==='open'?'Amount already in the account':'Amount';$('#fromLbl').textContent=k==='open'?'Account':k==='in'||k==='lin'||k==='bin'?'Into account':k==='out'?'Paid with':k==='bout'?'Paid from':'From';$('#toLbl').textContent=k==='pay'?'Card to pay':'To account';
   const hasCat=k==='in'||k==='out',loan=k==='lout'||k==='lin'||k==='bin'||k==='bout';$('#wCat').hidden=!hasCat;$('#wPer').hidden=!loan;$('#fFirst').innerHTML=opts(banks(),firstBank('AED'));
-  const list=k==='in'?S.catsIn:S.catsOut,sel=$('#fCat'),v=sel.value,extra=ui.edit&&ui.edit.cat&&!list.includes(ui.edit.cat)?[ui.edit.cat]:[];
-  sel.innerHTML=[...list,...extra].map(x=>`<option>${esc(x)}</option>`).join('');if([...list,...extra].includes(v))sel.value=v;
-  $('#people').innerHTML=[...new Set(E.filter(e=>e.person).map(e=>e.person))].map(p=>`<option value="${esc(p)}">`).join('');
+  const base=(k==='in'?S.catsIn:S.catsOut).filter(x=>x!=='Other'),own=[...new Set(E.filter(e=>e.kind===(k==='in'?'in':'out')&&e.cat&&!base.includes(e.cat)&&e.cat!=='Other').map(e=>e.cat))].sort(),list=[...base,...own,'Other'],sel=$('#fCat'),v=sel.value;
+  sel.innerHTML=list.map(x=>`<option>${esc(x)}</option>`).join('');if(list.includes(v))sel.value=v;$('#fCatO').value='';syncCat();
+  $('#people').innerHTML=[...new Set(E.filter(e=>e.person).map(e=>e.person))].map(p=>`<option value="${esc(p)}">`).join('');perChips();
   $('#fGo').textContent=ui.edit?'Save changes':'Save '+KL[k].toLowerCase();syncForm()}
+/* 'Other' category: type your own name */
+function syncCat(){const k=ui.kind;$('#wCatO').hidden=!((k==='in'||k==='out')&&$('#fCat').value==='Other')}
+$('#fCat').addEventListener('input',()=>{syncCat();if(!$('#wCatO').hidden)$('#fCatO').focus()});
+/* names already used, as tap-to-pick buttons */
+function perChips(){const k=ui.kind,src=k==='lin'?['lout']:k==='bout'?['bin']:k==='lout'?['lout','lin']:k==='bin'?['bin','bout']:[];
+  if(!src.length){$('#perChips').innerHTML='';return}const q=$('#fPer').value.trim().toLowerCase(),seen={};
+  E.filter(e=>src.includes(e.kind)&&e.person).sort((a,b)=>a.date<b.date?1:-1).forEach(e=>{const n=e.person.trim();if(!seen[n.toLowerCase()])seen[n.toLowerCase()]=n});
+  const names=Object.values(seen).filter(n=>!q||(n.toLowerCase().includes(q)&&n.toLowerCase()!==q)).slice(0,8);
+  $('#perChips').innerHTML=names.map(n=>`<button type="button" class="btn" data-pn="${esc(n)}">${esc(n)}</button>`).join('')}
+$('#fPer').addEventListener('input',perChips);
+$('#perChips').onclick=ev=>{const b=ev.target.closest('[data-pn]');if(b){$('#fPer').value=b.dataset.pn;perChips();$('#fAmt').value||$('#fAmt').focus()}};
 /* transfers between AED and LKR: enter today's rate OR the LKR that arrived; the other is worked out */
 const defRate=()=>{const lx=lastXfer();return lx?Math.round(lx.r*100)/100:rate()};
 let rateSrc='rate';
@@ -293,14 +304,14 @@ function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=a
 ['#fFrom','#fTo','#fAmt','#fRecv','#fRate'].forEach(s=>$(s).addEventListener('input',syncForm));
 function resetForm(){ui.edit=null;rateSrc='rate';$('#form').reset();$('#fDate').value=today();$('#fTitle').textContent='Add an entry';$('#cancelEdit').hidden=true;$('#fDel').hidden=true;fillForm(true)}
 function startEdit(id){const e=E.find(x=>x.id===id);if(!e)return;ui.edit=e;ui.kind=e.kind;go('add');fillForm(false);
-  $('#fFrom').value=e.acct;if(e.to)$('#fTo').value=e.to;$('#fAmt').value=e.amount;$('#fCat').value=e.cat||'';$('#fPer').value=e.person||'';$('#fRecv').value=e.recv||'';rateSrc='recv';$('#fRate').value=e.recv&&aCur(e.acct)!==aCur(e.to)?Math.round((aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv)*100)/100:'';
+  $('#fFrom').value=e.acct;if(e.to)$('#fTo').value=e.to;$('#fAmt').value=e.amount;$('#fCat').value=e.cat||'';$('#fPer').value=e.person||'';syncCat();perChips();$('#fRecv').value=e.recv||'';rateSrc='recv';$('#fRate').value=e.recv&&aCur(e.acct)!==aCur(e.to)?Math.round((aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv)*100)/100:'';
   $('#fDate').value=e.date;$('#fNote').value=e.note||'';$('#fPlan').value=!e.plan||(e.plan.n===1&&!e.plan.now)?'full':e.plan.now?'now':'later';$('#fParts').value=e.plan&&e.plan.n>1?e.plan.n:4;syncForm();$('#fTitle').textContent='Edit entry';$('#cancelEdit').hidden=false;$('#fDel').hidden=false;$('#fGo').textContent='Save changes'}
 $('#cancelEdit').onclick=()=>{resetForm();go('list')};
 $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.kind==='open'?!amt:!(amt>0)){$('#fAmt').focus();return}
   const k=ui.kind,two=k==='pay'||k==='xfer';if(['lout','lin','bin','bout'].includes(k)&&!$('#fPer').value.trim()){$('#fPer').focus();toast('Add the person\'s name');return}
   if(two&&(!$('#fTo').value||$('#fTo').value===$('#fFrom').value)){toast(k==='pay'?'Add a credit card in Settings first':'Pick two different accounts');return}
   const e={id:ui.edit?ui.edit.id:uid(),date:$('#fDate').value||today(),kind:k,amount:Math.round(amt*100)/100,acct:$('#fFrom').value,to:two?$('#fTo').value:'',
-    recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?$('#fCat').value:'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};
+    recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?($('#fCat').value==='Other'&&$('#fCatO').value.trim()?$('#fCatO').value.trim():$('#fCat').value):'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};
   if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(e.plan.n===1&&!e.plan.now)delete e.plan}
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
   let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
