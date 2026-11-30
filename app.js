@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.6.0';
+const VERSION='2.7.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -15,8 +15,8 @@ let S={...DEF,...LSget('mb-settings',{})};if(!Array.isArray(S.accts)||!S.accts.l
 let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,note,ts,sample?}
 let Q=LSget('mb-queue',[]);
 let skipped=[];
-const KL={in:'Income',out:'Expense',pay:'Card payment',xfer:'Transfer',lout:'Loan given',lin:'Loan repaid',open:'Opening balance'};
-const KS={in:'Salary, money in',out:'Cash, card or Tabby',pay:'Pay Tabby / credit card',xfer:'Send to Sri Lanka',lout:'You lent money',lin:'Paid back to you',open:'Money already in an account'};
+const KL={in:'Income',out:'Expense',pay:'Card payment',xfer:'Transfer',lout:'Loan given',lin:'Loan repaid',bin:'Loan taken',bout:'Loan I repaid',open:'Opening balance'};
+const KS={in:'Salary, money in',out:'Cash, card or Tabby',pay:'Pay Tabby / credit card',xfer:'Send to Sri Lanka',lout:'You lent money',lin:'Paid back to you',bin:'You borrowed money',bout:'You paid someone back',open:'Money already in an account'};
 const ui={view:'home',period:'month',y:0,m:0,cv:LSget('mb-view','ALL_AED'),shown:80,kind:'out',edit:null,last:LSget('mb-last',{})};
 const now=new Date();ui.y=now.getFullYear();ui.m=now.getMonth();
 const saveE=()=>LSset('mb-entries',E),saveS=()=>LSset('mb-settings',S),saveQ=()=>LSset('mb-queue',Q);
@@ -60,8 +60,8 @@ const recvOf=e=>{if(e.recv>0)return e.recv;const fc=aCur(e.acct),tc=aCur(e.to);r
 
 /* effect of one entry on one account (credit cards go negative = owed) */
 function eff(e,id){switch(e.kind){
-  case'in':case'lin':return e.acct===id?e.amount:0;
-  case'out':case'lout':return e.acct===id?-e.amount:0;
+  case'in':case'lin':case'bin':return e.acct===id?e.amount:0;
+  case'out':case'lout':case'bout':return e.acct===id?-e.amount:0;
   case'open':return e.acct===id?(A(id)&&A(id).type==='credit'?-e.amount:e.amount):0;
   case'pay':case'xfer':return (e.acct===id?-e.amount:0)+(e.to===id?recvOf(e):0)}return 0}
 function balance(id,upto,from){const a=A(id);let b=from?0:(+a.start||0);for(const e of E){if(e.date>upto||(from&&e.date<from))continue;b+=eff(e,id)}return b}
@@ -94,12 +94,12 @@ function wfRows(el,rows,cur){ // rows: {l,v,s?,tot?,col}
   el.innerHTML=rows.map((r,i)=>{const[a,b]=run[i];const L=(a-mn)/span*100,W=Math.max(.6,(b-a)/span*100);
     return`<div class="wfr${r.tot?' tot':''}"><span>${esc(r.l)}</span><span class="v">${esc(money(r.v,cur,!r.tot))}</span>${r.s?`<span class="s">${esc(r.s)}</span>`:''}<span class="bk"><i style="left:${L.toFixed(1)}%;width:${W.toFixed(1)}%;background:${r.col}"></i></span></div>`}).join('')}
 function flowsFor(ids,r){ // sum flows touching a group of accounts within r
-  const set=new Set(ids),f={inc:0,incL:{},pay:0,send:0,sendTo:0,spend:0,spendC:{},lout:0,lin:0,recvIn:0,other:0,open:0};
+  const set=new Set(ids),f={inc:0,incL:{},pay:0,send:0,sendTo:0,spend:0,spendC:{},lout:0,lin:0,bin:0,bout:0,recvIn:0,other:0,open:0};
   for(const e of E){if(!within(e,r))continue;const from=set.has(e.acct),to=set.has(e.to);
     if(e.kind==='open'&&from){f.open+=e.amount;continue}
     if(e.kind==='in'&&from){f.inc+=e.amount;f.incL[e.cat||'Other']=(f.incL[e.cat||'Other']||0)+e.amount}
     else if(e.kind==='out'&&from){f.spend+=e.amount;f.spendC[e.cat||'Other']=(f.spendC[e.cat||'Other']||0)+e.amount}
-    else if(e.kind==='lout'&&from)f.lout+=e.amount;else if(e.kind==='lin'&&from)f.lin+=e.amount;
+    else if(e.kind==='lout'&&from)f.lout+=e.amount;else if(e.kind==='lin'&&from)f.lin+=e.amount;else if(e.kind==='bin'&&from)f.bin+=e.amount;else if(e.kind==='bout'&&from)f.bout+=e.amount;
     else if(e.kind==='pay'){if(from&&!to)f.pay+=e.amount;else if(to&&!from)f.recvIn+=recvOf(e)}
     else if(e.kind==='xfer'){if(from&&!to)f.send+=e.amount;else if(to&&!from)f.recvIn+=recvOf(e)}}
   return f}
@@ -121,7 +121,7 @@ function renderHome(){
   $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
     const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" data-go="more"><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed'):'balance'}</p></button>`}).join('');
   // salary plan waterfall
-  const other=close-open-(f.open+f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.recvIn);
+  const other=close-open-(f.open+f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.bin-f.bout+f.recvIn);
   const rows=[{l:ui.period==='month'?'Carried from last month':'Starting balance',v:open,tot:1,col:'#8aa0b8'}];
   if(f.open)rows.push({l:'Opening balance / correction',v:f.open,s:'Money that was already in the account',col:'#8aa0b8'});
   if(f.inc)rows.push({l:'Salary and income',v:f.inc,s:topCats(f.incL),col:'var(--inc)'});
@@ -131,6 +131,8 @@ function renderHome(){
   if(f.spend)rows.push({l:'Bills and spending',v:-f.spend,s:topCats(f.spendC),col:'var(--exp)'});
   if(f.lout)rows.push({l:'Loans given',v:-f.lout,col:'#ec4647'});
   if(f.lin)rows.push({l:'Loans paid back',v:f.lin,col:'var(--inc)'});
+  if(f.bin)rows.push({l:'Loans I took',v:f.bin,col:'var(--inc)'});
+  if(f.bout)rows.push({l:'Loans I paid back',v:-f.bout,col:'#ec4647'});
   if(Math.abs(other)>0.01)rows.push({l:'Other',v:other,col:'#8aa0b8'});
   rows.push({l:ui.period==='month'?'Left to carry forward':'Left now',v:close,tot:1,col:close<0?'#ec4647':'var(--pink)'});
   $('#wfTitle').textContent='Salary plan · '+banks('AED').map(a=>a.name).join(', ');
@@ -143,7 +145,7 @@ function renderHome(){
     if(g.open)lr.push({l:'Opening balance / correction',v:g.open,s:'Money that was already in the account',col:'#8aa0b8'});
     if(g.recvIn)lr.push({l:'Received from UAE',v:g.recvIn,col:'var(--snd)'});if(g.inc)lr.push({l:'Other income',v:g.inc,col:'var(--inc)'});
     Object.entries(g.spendC).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>lr.push({l:k,v:-v,col:'var(--exp)'}));
-    if(g.lout)lr.push({l:'Loans given',v:-g.lout,col:'#ec4647'});if(g.lin)lr.push({l:'Loans paid back',v:g.lin,col:'var(--inc)'});
+    if(g.lout)lr.push({l:'Loans given',v:-g.lout,col:'#ec4647'});if(g.lin)lr.push({l:'Loans paid back',v:g.lin,col:'var(--inc)'});if(g.bin)lr.push({l:'Loans I took',v:g.bin,col:'var(--inc)'});if(g.bout)lr.push({l:'Loans I paid back',v:-g.bout,col:'#ec4647'});
     if(g.send)lr.push({l:'Sent to other accounts',v:-g.send,col:'#8aa0b8'});
     lr.push({l:'Balance now',v:lc,tot:1,col:'var(--snd)'});
     $('#lkTitle').textContent=banks('LKR').map(a=>a.name).join(', ');$('#lkNote').textContent='Money that reached Sri Lanka, and what you spent or lent from it.';wfRows($('#lk'),lr,'LKR');$('#lk').closest('.card').hidden=false}
@@ -183,9 +185,9 @@ function drawTrend(){
 }
 
 /* ---------- list ---------- */
-const inK=e=>e.kind==='in'||e.kind==='lin';
+const inK=e=>e.kind==='in'||e.kind==='lin'||e.kind==='bin';
 function describe(e){if(e.kind==='pay'||e.kind==='xfer')return aName(e.acct)+' → '+aName(e.to)+(aCur(e.acct)!==aCur(e.to)?' · '+money(recvOf(e),aCur(e.to))+' arrived':'');
-  return [e.cat,e.person&&(e.kind==='lin'?'from ':'to ')+e.person,aName(e.acct)].filter(Boolean).join(' · ')}
+  return [e.cat,e.person&&(e.kind==='lin'||e.kind==='bin'?'from ':'to ')+e.person,aName(e.acct)].filter(Boolean).join(' · ')}
 function renderList(){const r=range(),q=$('#q').value.trim().toLowerCase(),t=$('#fType').value,ac=$('#fAcct').value;
   $('#fAcct').innerHTML='<option value="">All accounts</option>'+S.accts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');$('#fAcct').value=ac;
   const list=E.filter(e=>within(e,r)&&(!t||e.kind===t)&&(!ac||e.acct===ac||e.to===ac)&&(!q||[e.cat,e.note,e.person,KL[e.kind],aName(e.acct),aName(e.to)].join(' ').toLowerCase().includes(q)))
@@ -220,8 +222,16 @@ function renderMore(){
   const lp=Object.values(L).map(p=>({...p,out:{AED:p.given.AED-p.back.AED,LKR:p.given.LKR-p.back.LKR}})).sort((a,b)=>(b.out.AED*rate()+b.out.LKR)-(a.out.AED*rate()+a.out.LKR));
   $('#loans').innerHTML=lp.length?lp.map(p=>{const g=p.given.AED*rate()+p.given.LKR,o=p.out.AED*rate()+p.out.LKR,pct=g?Math.max(0,Math.min(100,(1-o/g)*100)):100;
     const owes=['AED','LKR'].filter(k=>p.out[k]>0.004).map(k=>money(p.out[k],k)).join(' + ');
-    return`<button class="cat ln" data-quick="lin" data-person="${esc(p.name)}" data-from="${esc(p.acct)}" style="border:0;background:none;text-align:left;padding:0;width:100%"><div class="lb"><span><b>${esc(p.name)}</b></span><span>${owes?'owes '+esc(owes):'all paid back'}</span></div><div class="tr"><i style="width:${pct.toFixed(1)}%"></i></div>
+    return`<button class="cat ln" data-quick="lin" data-person="${esc(p.name)}" data-from="${esc(p.acct)}" style="border:0;background:none;text-align:left;padding:0;width:100%"><div class="lb"><span><b>${esc(p.name)}</b></span><span>${owes?'<b>'+esc(owes)+'</b> still to get':'✅ all paid back'}</span></div><div class="tr"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="lb small mute"><span>Gave ${esc(both(p.given))} · ${p.back.AED+p.back.LKR>0?'got back '+esc(both(p.back)):'nothing back yet'}</span><span>${Math.round(pct)}% repaid</span></div></button>`}).join(''):'<p class="empty">No loans yet.</p>';
+  const D={};for(const e of E)if(e.kind==='bin'||e.kind==='bout'){const n=(e.person||'Someone').trim(),k=n.toLowerCase(),c=aCur(e.acct);const p=D[k]||(D[k]={name:n,got:{AED:0,LKR:0},paid:{AED:0,LKR:0},acct:e.acct});(e.kind==='bin'?p.got:p.paid)[c]+=e.amount;if(e.kind==='bin')p.acct=e.acct}
+  const dp=Object.values(D).map(p=>({...p,left:{AED:p.got.AED-p.paid.AED,LKR:p.got.LKR-p.paid.LKR}})),dv=p=>p.left.AED*rate()+p.left.LKR;dp.sort((a,b)=>dv(b)-dv(a));
+  const tl={AED:0,LKR:0};dp.forEach(p=>['AED','LKR'].forEach(c=>{if(p.left[c]>0.004)tl[c]+=p.left[c]}));
+  $('#debtNote').textContent=dp.length?(tl.AED+tl.LKR>0.004?'Still to pay back: '+both(tl)+'. Tap a person to record a payment.':'You have paid back everyone. 🎉'):'When someone lends you money, add it here with "+ I borrowed".';
+  $('#debts').innerHTML=dp.map(p=>{const g=p.got.AED*rate()+p.got.LKR,pct=g?Math.max(0,Math.min(100,(1-dv(p)/g)*100)):100;
+    const left=['AED','LKR'].filter(k=>p.left[k]>0.004).map(k=>money(p.left[k],k)).join(' + ');
+    return`<button class="cat ln" data-quick="bout" data-person="${esc(p.name)}" data-from="${esc(p.acct)}" data-amt="${p.left.AED>0.004&&!(p.left.LKR>0.004)?p.left.AED:p.left.LKR>0.004&&!(p.left.AED>0.004)?p.left.LKR:''}" style="border:0;background:none;text-align:left;padding:0;width:100%"><div class="lb"><span><b>${esc(p.name)}</b></span><span>${left?'<b>'+esc(left)+'</b> left to pay':'✅ paid off'}</span></div><div class="tr"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <div class="lb small mute"><span>Borrowed ${esc(both(p.got))} · ${p.paid.AED+p.paid.LKR>0?'paid '+esc(both(p.paid)):'nothing paid yet'}</span><span>${Math.round(pct)}% paid</span></div></button>`}).join('');
   const fam=E.filter(e=>e.kind==='out'&&/amma|mother|family|thaththa|father/i.test(e.cat+' '+e.note)).sort((a,b)=>a.date<b.date?1:-1);
   const fy=fam.filter(e=>e.date.startsWith(String(now.getFullYear())));
   $('#famNote').textContent=fam.length?'This year: '+both(fy.reduce((o,e)=>(o[aCur(e.acct)]+=e.amount,o),{AED:0,LKR:0}))+'. Use the category "Amma / family".':'Add an Expense with the category "Amma / family" from your LKR bank.';
@@ -250,13 +260,13 @@ $('#types').innerHTML=Object.keys(KL).map(k=>`<button type="button" data-k="${k}
 $('#types').onclick=e=>{const b=e.target.closest('[data-k]');if(b){ui.kind=b.dataset.k;fillForm(true)}};
 const opts=(list,sel)=>list.map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(a.name)} (${a.cur}${a.type==='credit'?', card':''})</option>`).join('');
 function fillForm(defaults){const k=ui.kind;document.querySelectorAll('#types button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
-  const two=k==='pay'||k==='xfer',fromList=k==='in'||k==='lin'?banks():k==='out'||k==='open'?S.accts:banks(),toList=k==='pay'?credits():banks();
+  const two=k==='pay'||k==='xfer',fromList=k==='in'||k==='lin'||k==='bin'?banks():k==='out'||k==='open'?S.accts:banks(),toList=k==='pay'?credits():banks();
   const lastFrom=ui.last[k],defFrom=k==='out'?(lastFrom&&A(lastFrom)?lastFrom:firstBank('AED')):k==='xfer'?firstBank('AED'):k==='pay'?firstBank('AED'):(lastFrom&&A(lastFrom)&&A(lastFrom).type==='bank'?lastFrom:firstBank('AED'));
   const defTo=k==='pay'?(credits()[0]||{}).id:k==='xfer'?firstBank('LKR'):'';
   const fv=defaults?defFrom:$('#fFrom').value,tv=defaults?defTo:$('#fTo').value;
   $('#fFrom').innerHTML=opts(fromList,fv);$('#fTo').innerHTML=opts(toList,tv);
-  $('#wTo').hidden=!two;$('#fAmt').min=k==='open'?'':'0';$('#amtLbl').textContent=k==='open'?'Amount already in the account':'Amount';$('#fromLbl').textContent=k==='open'?'Account':k==='in'||k==='lin'?'Into account':k==='out'?'Paid with':'From';$('#toLbl').textContent=k==='pay'?'Card to pay':'To account';
-  const hasCat=k==='in'||k==='out',loan=k==='lout'||k==='lin';$('#wCat').hidden=!hasCat;$('#wPer').hidden=!loan;$('#fFirst').innerHTML=opts(banks(),firstBank('AED'));
+  $('#wTo').hidden=!two;$('#fAmt').min=k==='open'?'':'0';$('#amtLbl').textContent=k==='open'?'Amount already in the account':'Amount';$('#fromLbl').textContent=k==='open'?'Account':k==='in'||k==='lin'||k==='bin'?'Into account':k==='out'?'Paid with':k==='bout'?'Paid from':'From';$('#toLbl').textContent=k==='pay'?'Card to pay':'To account';
+  const hasCat=k==='in'||k==='out',loan=k==='lout'||k==='lin'||k==='bin'||k==='bout';$('#wCat').hidden=!hasCat;$('#wPer').hidden=!loan;$('#fFirst').innerHTML=opts(banks(),firstBank('AED'));
   const list=k==='in'?S.catsIn:S.catsOut,sel=$('#fCat'),v=sel.value,extra=ui.edit&&ui.edit.cat&&!list.includes(ui.edit.cat)?[ui.edit.cat]:[];
   sel.innerHTML=[...list,...extra].map(x=>`<option>${esc(x)}</option>`).join('');if([...list,...extra].includes(v))sel.value=v;
   $('#people').innerHTML=[...new Set(E.filter(e=>e.person).map(e=>e.person))].map(p=>`<option value="${esc(p)}">`).join('');
@@ -285,10 +295,10 @@ function startEdit(id){const e=E.find(x=>x.id===id);if(!e)return;ui.edit=e;ui.ki
   $('#fDate').value=e.date;$('#fNote').value=e.note||'';$('#fPlan').value=e.plan?String(e.plan.n)+(e.plan.now?'n':''):'1';syncForm();$('#fTitle').textContent='Edit entry';$('#cancelEdit').hidden=false;$('#fDel').hidden=false;$('#fGo').textContent='Save changes'}
 $('#cancelEdit').onclick=()=>{resetForm();go('list')};
 $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.kind==='open'?!amt:!(amt>0)){$('#fAmt').focus();return}
-  const k=ui.kind,two=k==='pay'||k==='xfer';if((k==='lout'||k==='lin')&&!$('#fPer').value.trim()){$('#fPer').focus();toast('Add the person\'s name');return}
+  const k=ui.kind,two=k==='pay'||k==='xfer';if(['lout','lin','bin','bout'].includes(k)&&!$('#fPer').value.trim()){$('#fPer').focus();toast('Add the person\'s name');return}
   if(two&&(!$('#fTo').value||$('#fTo').value===$('#fFrom').value)){toast(k==='pay'?'Add a credit card in Settings first':'Pick two different accounts');return}
   const e={id:ui.edit?ui.edit.id:uid(),date:$('#fDate').value||today(),kind:k,amount:Math.round(amt*100)/100,acct:$('#fFrom').value,to:two?$('#fTo').value:'',
-    recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?$('#fCat').value:'',person:(k==='lout'||k==='lin')?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};
+    recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?$('#fCat').value:'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};
   if(k==='out'&&A(e.acct).type==='credit'){const pv=$('#fPlan').value;e.plan={n:parseInt(pv)||1,now:pv.endsWith('n')};if(e.plan.n===1&&!e.plan.now)delete e.plan}
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
   let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
@@ -349,13 +359,14 @@ function sampleEntries(){const aed=firstBank('AED'),lkr=firstBank('LKR'),tab=(cr
     mk(y,m,1,'pay',prevTabby,aed,{to:tab,note:'Last month Tabby bill'});
     const wifi=150,du=R(100,170),wife=R(80,300),online=R(30,150);
     const loanOut=m===1?300:m===7?250:0,loanBack=(m===3||m===4)?150:m===9?250:0;
-    const room=4800+bonus-prevTabby-(wifi+du+wife+online)-loanOut-R(80,260);
+    const borrow=m===5?600:0,repay=(m===7||m===8)?200:0;const room=4800+bonus+borrow-prevTabby-(wifi+du+wife+online)-loanOut-repay-R(80,260);
     const send=Math.max(2000,Math.min(3200+bonus,Math.floor(room/100)*100)),rt=Math.round((88.5+rnd()*3)*100)/100;
     mk(y,m,2,'xfer',send,aed,{to:lkr,recv:Math.round(send*rt),note:'Rate '+rt});
     mk(y,m,3,'out',wifi,aed,{cat:'WiFi',note:'Home WiFi'});mk(y,m,5,'out',du,aed,{cat:'DU bill',note:'Mobile'});
     mk(y,m,10,'out',wife,aed,{cat:'Wife online purchases',note:'Noon / Amazon order'});mk(y,m,12,'out',online,aed,{cat:'Online settlements',note:'Online payment'});
     if(m===1)mk(y,m,8,'lout',300,aed,{person:'Nimal',note:'Loan in Dubai'});if(m===3||m===4)mk(y,m,20,'lin',150,aed,{person:'Nimal',note:'Paid back'});
     if(m===7)mk(y,m,9,'lout',250,aed,{person:'Ruwan',note:'Loan in Dubai'});if(m===9)mk(y,m,18,'lin',250,aed,{person:'Ruwan',note:'Paid back'});
+    if(borrow)mk(y,m,4,'bin',borrow,aed,{person:'Saman',note:'Borrowed for car repair'});if(repay)mk(y,m,25,'bout',repay,aed,{person:'Saman',note:'Paid back'});
     mk(y,m,6,'out',m===3?75000:50000,lkr,{cat:'Amma / family',note:m===3?'For Amma, Avurudu':'For Amma'});
     mk(y,m,15,'out',R(8000,14000,500),lkr,{cat:'Sri Lanka home',note:'Home bills, Sri Lanka'});
     if(m===2)mk(y,m,14,'lout',25000,lkr,{person:'Kamal',note:'Loan in Sri Lanka'});if(m===5)mk(y,m,20,'lin',10000,lkr,{person:'Kamal',note:'Paid back'});if(m===8)mk(y,m,20,'lin',15000,lkr,{person:'Kamal',note:'Paid back'});
@@ -391,7 +402,7 @@ function pDate(s){s=String(s||'').trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-
   if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/)){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let d=a,mo=b;if(b>12&&a<=12){d=b;mo=a}if(mo<1||mo>12||d<1||d>31)return null;return y+'-'+pad(mo)+'-'+pad(d)}
   const t=Date.parse(s);return isNaN(t)?null:iso(new Date(t))}
 function pKind(s){s=String(s||'').toLowerCase();if(/opening|balance|correction/.test(s))return 'open';if(s.includes('tabby')||s.includes('card'))return /pay|paid|settle/.test(s)?'pay':'tbuy';if(/transfer|sent|send|remit/.test(s))return 'xfer';
-  if(/loan|lend|borrow/.test(s))return /repa|back|return|receiv|got/.test(s)?'lin':'lout';if(/income|salary|earn/.test(s))return 'in';if(/expense|spend|spent|bill|purchase/.test(s))return 'out';return null}
+  if(/borrow|taken|took|i repaid|i paid|my loan/.test(s))return /repa|back|return|paid|settle/.test(s)?'bout':'bin';if(/loan|lend/.test(s))return /repa|back|return|receiv|got/.test(s)?'lin':'lout';if(/income|salary|earn/.test(s))return 'in';if(/expense|spend|spent|bill|purchase/.test(s))return 'out';return null}
 const pNum=s=>{const v=parseFloat(String(s??'').replace(/[^0-9.\-]/g,''));return isFinite(v)?v:NaN};
 function fromRows(rows){const out=[],bad=[];rows.forEach((r,i)=>{const g=k=>{const key=Object.keys(r).find(x=>x.trim().toLowerCase().startsWith(k));return key?String(r[key]??'').trim():''};
   const date=pDate(g('date'));let kind=pKind(g('type'));const amount=kind==='open'?pNum(g('amount')):Math.abs(pNum(g('amount')));let cur=g('currenc').toUpperCase();cur=/LKR|RS|RUP/.test(cur)?'LKR':'AED';
