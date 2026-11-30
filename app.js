@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.3.0';
+const VERSION='2.4.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -81,8 +81,11 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
   const q=e.target.closest('[data-quick]');if(q){ui.edit=null;ui.kind=q.dataset.quick;go('add');
     if(q.dataset.person)$('#fPer').value=q.dataset.person;if(q.dataset.to){$('#fTo').value=q.dataset.to;syncForm()}
     if(q.dataset.from){$('#fFrom').value=q.dataset.from;syncForm()}if(q.dataset.amt)$('#fAmt').value=q.dataset.amt;$('#fAmt').focus()}});
-function render(){if(ui.view==='home')renderHome();else if(ui.view==='list')renderList();else if(ui.view==='more')renderMore();else if(ui.view==='set')renderSet();syncPill()}
+function render(){nowStrip();if(ui.view==='home')renderHome();else if(ui.view==='list')renderList();else if(ui.view==='more')renderMore();else if(ui.view==='set')renderSet();syncPill()}
 
+/* balances as of today, after every entry */
+const nowBal=id=>{const a=A(id),b=balance(id,today());return a.type==='credit'?money(-b,a.cur)+' owed':money(b,a.cur)};
+function nowStrip(){$('#nowStrip').innerHTML=S.accts.map(a=>`<span>${esc(a.name)}: <b>${esc(nowBal(a.id))}</b></span>`).join('')}
 /* ---------- home ---------- */
 function wfRows(el,rows,cur){ // rows: {l,v,s?,tot?,col}
   const run=[];let acc=0,max=0;for(const r of rows){if(r.tot){run.push([0,r.v]);acc=r.v}else{const a=acc,b=acc+r.v;run.push([Math.min(a,b),Math.max(a,b)]);acc=b}max=Math.max(max,...run[run.length-1].map(Math.abs))}
@@ -113,7 +116,7 @@ function renderHome(){
   $('#bal').textContent=money(close,'AED');
   $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample year in Settings';
   // account tiles
-  $('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,end);const cr=a.type==='credit';
+  $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
     const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" data-go="more"><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed'):'balance'}</p></button>`}).join('');
   // salary plan waterfall
   const other=close-open-(f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.recvIn);
@@ -286,7 +289,7 @@ $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(!(am
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
   let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
   saveE();if(firstPay)queue('add',firstPay);if(e.recv>0&&aCur(e.acct)!==aCur(e.to)){const r=aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv;S.rate=Math.round(r*100)/100;saveS()}ui.last[k]=e.acct;LSset('mb-last',ui.last);if(!e.sample)queue(was?'update':'add',e);
-  resetForm();toast(was?'Changes saved':KL[k]+' of '+money(e.amount,aCur(e.acct))+' saved');if(was)go('list');else $('#fAmt').focus()};
+  resetForm();nowStrip();{const ids=[...new Set([e.acct,e.to,firstPay&&firstPay.acct].filter(Boolean))];toast((was?'Saved. ':'Saved ✓ ')+ids.map(id=>aName(id)+' now '+nowBal(id)).join(' · '))}if(was)go('list');else $('#fAmt').focus()};
 $('#fDel').onclick=()=>{const e=ui.edit;if(!e)return;const linked=E.filter(x=>x.link===e.id);E=E.filter(x=>x.id!==e.id&&x.link!==e.id);saveE();if(!e.sample){queue('delete',e);linked.forEach(x=>queue('delete',x))}resetForm();go('list');
   toast(linked.length?'Entry and its 1st payment deleted':'Entry deleted',()=>{E.push(e,...linked);saveE();if(!e.sample){queue('add',e);linked.forEach(x=>queue('add',x))}render()})};
 
@@ -304,12 +307,14 @@ function renderSet(){if(document.activeElement!==$('#rate'))$('#rate').value=S.r
     <label>Name<input class="in" data-f="name" value="${esc(a.name)}" maxlength="30"></label>
     <label>Currency<select class="in" data-f="cur"><option${a.cur==='AED'?' selected':''}>AED</option><option${a.cur==='LKR'?' selected':''}>LKR</option></select></label>
     <label>Type<select class="in" data-f="type"><option value="bank"${a.type==='bank'?' selected':''}>Bank / cash</option><option value="credit"${a.type==='credit'?' selected':''}>Credit card</option></select></label>
+    <div class="full"><label>${a.type==='credit'?'Owed now (as Tabby app shows)':'Balance now (as your bank app shows)'}<input class="in" data-f="now" type="number" step="0.01" inputmode="decimal" value="${(()=>{const b=balance(a.id,today());return Math.round((a.type==='credit'?-b:b)*100)/100})()}"></label></div>
     <div class="full"><label>${a.type==='credit'?'Owed at start':'Starting balance'}<input class="in" data-f="start" type="number" step="0.01" inputmode="decimal" value="${a.type==='credit'?(-(+a.start||0)||''):(+a.start||'')}" placeholder="0"></label><button class="btn" data-rm="${esc(a.id)}">Remove</button></div></div>`).join('');
   const ch=(k,el)=>{$(el).innerHTML=S[k].map((c,i)=>`<span>${esc(c)}<button aria-label="Remove ${esc(c)}" data-ck="${k}" data-i="${i}">×</button></span>`).join('')};ch('catsOut','#chOut');ch('catsIn','#chIn');
   if(document.activeElement!==$('#sUrl'))$('#sUrl').value=S.syncUrl||'';if(document.activeElement!==$('#sKey'))$('#sKey').value=S.syncKey||'';
   $('#sNote').textContent=S.syncUrl?(sync.err?'Last sync failed: '+sync.err:sync.at?'Last synced '+new Date(sync.at).toLocaleString():'Not synced yet')+(Q.length?' · '+Q.length+' changes waiting':''):'Sync is off. Everything is saved on this phone only.';
   $('#ver').textContent=VERSION}
 $('#acctList').addEventListener('change',e=>{const row=e.target.closest('[data-a]'),f=e.target.dataset.f;if(!row||!f)return;const a=A(row.dataset.a);if(!a)return;
+  if(f==='now'){const v=+e.target.value||0,want=a.type==='credit'?-v:v,cur=balance(a.id,today());a.start=Math.round(((+a.start||0)+want-cur)*100)/100;saveS();toast(a.name+' set to '+nowBal(a.id));e.target.blur();renderSet();return}
   if(f==='start'){const v=+e.target.value||0;a.start=a.type==='credit'?-v:v}else if(f==='name'){const v=e.target.value.trim();if(v)a.name=v}else a[f]=e.target.value;
   saveS();if(f==='type'){e.target.blur();renderSet()}});
 $('#acctList').addEventListener('click',e=>{const id=e.target.dataset.rm;if(!id)return;if(E.some(x=>x.acct===id||x.to===id)){toast('This account has entries. Delete or move them first.');return}
@@ -409,7 +414,7 @@ window.addEventListener('online',()=>doSync(false));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){now.setTime(Date.now());doSync(false)}});
 
 /* ---------- toast ---------- */
-let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo&&undo();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:2800)}
+let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo&&undo();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:4500)}
 
 /* ---------- start ---------- */
 resetForm();render();
