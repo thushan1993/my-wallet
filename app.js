@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.7.0';
+const VERSION='2.8.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -274,11 +274,13 @@ function fillForm(defaults){const k=ui.kind;document.querySelectorAll('#types bu
 /* transfers between AED and LKR: enter today's rate OR the LKR that arrived; the other is worked out */
 const defRate=()=>{const lx=lastXfer();return lx?Math.round(lx.r*100)/100:rate()};
 let rateSrc='rate';
-function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),on=k==='out'&&a&&a.type==='credit';$('#wPlan').hidden=!on;if(!on)return;
-  const pv=$('#fPlan').value,n=parseInt(pv),now=pv.endsWith('n'),amt=+$('#fAmt').value||0;$('#wFirst').hidden=!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
+function planVal(){const v=$('#fPlan').value;if(v==='full')return{n:1,now:false};return{n:Math.max(2,Math.min(36,Math.round(+$('#fParts').value)||4)),now:v==='now'}}
+$('#partBtns').onclick=ev=>{const b=ev.target.closest('[data-n]');if(b){$('#fParts').value=b.dataset.n;syncPlan()}};
+function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),on=k==='out'&&a&&a.type==='credit';$('#wPlan').hidden=!on;if(!on)return;$('#wParts').hidden=$('#fPlan').value==='full';document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
+  const {n,now}=planVal(),amt=+$('#fAmt').value||0;$('#wFirst').hidden=!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
   const fake={amount:amt,date:$('#fDate').value||today(),plan:{n,now}},ps=amt?parts(fake):[];
   $('#planNote').textContent=!amt?'':n===1?'Pay '+money(amt,a.cur)+' on '+fmtD(ps[0].due)+' (month end, full card bill).':ps.map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')}
-['#fPlan','#fAmt','#fDate'].forEach(x=>$(x).addEventListener('input',syncPlan));
+['#fPlan','#fParts','#fAmt','#fDate'].forEach(x=>$(x).addEventListener('input',syncPlan));
 function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=aCur($('#fTo').value);$('#curTag').textContent=fc;
   const diff=(k==='pay'||k==='xfer')&&$('#fTo').value&&fc!==tc;$('#wRecv').hidden=!diff;$('#recvNote').hidden=!diff;if(!diff)return;
   const id=ev&&ev.target&&ev.target.id;if(id==='fRate')rateSrc='rate';if(id==='fRecv')rateSrc='recv';
@@ -292,14 +294,14 @@ function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=a
 function resetForm(){ui.edit=null;rateSrc='rate';$('#form').reset();$('#fDate').value=today();$('#fTitle').textContent='Add an entry';$('#cancelEdit').hidden=true;$('#fDel').hidden=true;fillForm(true)}
 function startEdit(id){const e=E.find(x=>x.id===id);if(!e)return;ui.edit=e;ui.kind=e.kind;go('add');fillForm(false);
   $('#fFrom').value=e.acct;if(e.to)$('#fTo').value=e.to;$('#fAmt').value=e.amount;$('#fCat').value=e.cat||'';$('#fPer').value=e.person||'';$('#fRecv').value=e.recv||'';rateSrc='recv';$('#fRate').value=e.recv&&aCur(e.acct)!==aCur(e.to)?Math.round((aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv)*100)/100:'';
-  $('#fDate').value=e.date;$('#fNote').value=e.note||'';$('#fPlan').value=e.plan?String(e.plan.n)+(e.plan.now?'n':''):'1';syncForm();$('#fTitle').textContent='Edit entry';$('#cancelEdit').hidden=false;$('#fDel').hidden=false;$('#fGo').textContent='Save changes'}
+  $('#fDate').value=e.date;$('#fNote').value=e.note||'';$('#fPlan').value=!e.plan||(e.plan.n===1&&!e.plan.now)?'full':e.plan.now?'now':'later';$('#fParts').value=e.plan&&e.plan.n>1?e.plan.n:4;syncForm();$('#fTitle').textContent='Edit entry';$('#cancelEdit').hidden=false;$('#fDel').hidden=false;$('#fGo').textContent='Save changes'}
 $('#cancelEdit').onclick=()=>{resetForm();go('list')};
 $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.kind==='open'?!amt:!(amt>0)){$('#fAmt').focus();return}
   const k=ui.kind,two=k==='pay'||k==='xfer';if(['lout','lin','bin','bout'].includes(k)&&!$('#fPer').value.trim()){$('#fPer').focus();toast('Add the person\'s name');return}
   if(two&&(!$('#fTo').value||$('#fTo').value===$('#fFrom').value)){toast(k==='pay'?'Add a credit card in Settings first':'Pick two different accounts');return}
   const e={id:ui.edit?ui.edit.id:uid(),date:$('#fDate').value||today(),kind:k,amount:Math.round(amt*100)/100,acct:$('#fFrom').value,to:two?$('#fTo').value:'',
     recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?$('#fCat').value:'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};
-  if(k==='out'&&A(e.acct).type==='credit'){const pv=$('#fPlan').value;e.plan={n:parseInt(pv)||1,now:pv.endsWith('n')};if(e.plan.n===1&&!e.plan.now)delete e.plan}
+  if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(e.plan.n===1&&!e.plan.now)delete e.plan}
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
   let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
   saveE();if(firstPay)queue('add',firstPay);if(e.recv>0&&aCur(e.acct)!==aCur(e.to)){const r=aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv;S.rate=Math.round(r*100)/100;saveS()}ui.last[k]=e.acct;LSset('mb-last',ui.last);if(!e.sample)queue(was?'update':'add',e);

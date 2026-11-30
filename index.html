@@ -197,12 +197,11 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
     <p class="small mute" id="recvNote" hidden></p>
     <div id="wPlan" hidden class="set" style="gap:10px">
       <label>How will you pay this card?<select id="fPlan">
-        <option value="1">Tabby card: pay full bill at month end</option>
-        <option value="4n">Split in 4: 1st part now from my card, then 3 monthly</option>
-        <option value="4">Split in 4 monthly, from next month</option>
-        <option value="3">Split in 3 monthly, from next month</option>
-        <option value="6">Split in 6 monthly, from next month</option>
-        <option value="12">Split in 12 monthly, from next month</option></select></label>
+        <option value="full">Tabby card: full bill at month end</option>
+        <option value="now">Split: 1st part now, rest monthly</option>
+        <option value="later">Split: all monthly, from next month</option></select></label>
+      <div id="wParts" hidden><label>How many parts?<input id="fParts" type="number" inputmode="numeric" min="2" max="36" step="1" value="4"></label>
+        <div class="row" id="partBtns" style="justify-content:flex-start;gap:8px;margin-top:8px"><button type="button" class="btn" data-n="2">2</button><button type="button" class="btn" data-n="3">3</button><button type="button" class="btn" data-n="4">4</button><button type="button" class="btn" data-n="6">6</button><button type="button" class="btn" data-n="12">12</button></div></div>
       <label id="wFirst" hidden>Pay the 1st part now from<select id="fFirst"></select></label>
       <p class="small mute" id="planNote" style="margin:0"></p>
     </div>
