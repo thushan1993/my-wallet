@@ -260,10 +260,10 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
     <div class="row" style="justify-content:flex-start"><button class="btn pk" id="sampleAdd">Load sample year</button><button class="btn" id="sampleDel">Remove sample</button></div></section>
   <section class="card set"><h3>Google Sheet sync (optional)</h3>
     <p class="mute" style="margin:0;font-size:15px">Keep a copy of everything in your Google Sheet. You set this up once on a computer, and it takes about 5 minutes. The steps are in the README on GitHub.</p>
-    <label>Sync link (Apps Script web app URL)<input class="in" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
-    <label>Secret word (same as in the script)<input class="in" id="sKey" placeholder="Your secret word"></label>
+    <label>Sync link (Apps Script web app URL)<input class="in" id="sUrl" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Secret word (same as in the script)<input class="in" id="sKey" placeholder="Your secret word" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></label>
     <div class="row" style="justify-content:flex-start"><button class="btn pk" id="sSave">Save and sync now</button><button class="btn" id="sOff">Turn off</button></div>
-    <p class="small mute" id="sNote"></p></section>
+    <p class="small" id="sNote" style="font-weight:600"></p></section>
   <section class="card set"><h3>Backup</h3>
     <p class="mute" style="margin:0;font-size:15px">Your data is saved on this phone. Every now and then, save a backup file to iCloud Drive.</p>
     <div class="row" style="justify-content:flex-start"><button class="btn" id="bExp">Save backup file</button><label class="btn" style="display:inline-flex;align-items:center;color:inherit;font-size:16px">Restore from file<input type="file" id="bImp" accept=".json,application/json" hidden></label></div></section>

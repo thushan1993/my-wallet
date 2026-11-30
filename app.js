@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.9.1';
+const VERSION='2.9.2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -339,7 +339,7 @@ function renderSet(){if(document.activeElement!==$('#rate'))$('#rate').value=S.r
     <div class="full"><label>${a.type==='credit'?'Owed at start':'Starting balance'}<input class="in" data-f="start" type="number" step="0.01" inputmode="decimal" value="${a.type==='credit'?(-(+a.start||0)||''):(+a.start||'')}" placeholder="0"></label><button class="btn" data-rm="${esc(a.id)}">Remove</button></div></div>`).join('');
   const ch=(k,el)=>{$(el).innerHTML=S[k].map((c,i)=>`<span>${esc(c)}<button aria-label="Remove ${esc(c)}" data-ck="${k}" data-i="${i}">×</button></span>`).join('')};ch('catsOut','#chOut');ch('catsIn','#chIn');
   if(document.activeElement!==$('#sUrl'))$('#sUrl').value=S.syncUrl||'';if(document.activeElement!==$('#sKey'))$('#sKey').value=S.syncKey||'';
-  $('#sNote').textContent=S.syncUrl?(sync.err?'Last sync failed: '+sync.err:sync.at?'Last synced '+new Date(sync.at).toLocaleString():'Not synced yet')+(Q.length?' · '+Q.length+' changes waiting':''):'Sync is off. Everything is saved on this phone only.';
+  $('#sNote').textContent=S.syncUrl?(sync.busy?'Syncing…':sync.err?'❌ Sync failed: '+sync.err:sync.at?'✅ Working. Last synced '+new Date(sync.at).toLocaleString()+(sync.rows!=null?' · '+sync.rows+' rows in the sheet':''):'Not synced yet. Tap Save and sync now.')+(Q.length?' · '+Q.length+' changes waiting to send':''):'Sync is off. Everything is saved on this phone only.';$('#sNote').style.color=S.syncUrl&&sync.err?'#d4303b':'';
   $('#ver').textContent=VERSION}
 $('#acctList').addEventListener('change',e=>{const row=e.target.closest('[data-a]'),f=e.target.dataset.f;if(!row||!f)return;const a=A(row.dataset.a);if(!a)return;
   if(f==='now'){const v=+e.target.value||0,cr=a.type==='credit',cur=balance(a.id,today()),curShown=cr?-cur:cur,diff=Math.round((v-curShown)*100)/100;
@@ -428,18 +428,27 @@ function fromRows(rows){const out=[],bad=[];rows.forEach((r,i)=>{const g=k=>{con
   if((kind==='pay'||kind==='xfer')&&(!to||to===acct)){bad.push(i+2);return}
   const inst=g('install'),pn=parseInt(inst)||0;
   out.push({...(kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,cat:g('categ'),person:g('person'),note:g('note'),ts:0})});skipped=bad;return out}
+async function sCall(url,opt){let res;try{res=await fetch(url,opt)}catch(x){throw new Error('NET')}
+  const t=await res.text();let j;try{j=JSON.parse(t)}catch(_){throw new Error(/accounts\.google|ServiceLogin|signin/i.test(t)?'LOGIN':'SCRIPT')}
+  if(j&&j.error)throw new Error(j.error);return j}
+const SYNC_ERR={NET:'Could not reach the script. Check the link ends with /exec, and in Deploy "Who has access" is Anyone.',
+  LOGIN:'Google asks to sign in. In Apps Script: Deploy > Manage deployments > edit > Who has access: Anyone. Use the /exec link.',
+  SCRIPT:'The script had an error. Open it from your Google Sheet (Extensions > Apps Script), Save, then Deploy > Manage deployments > edit > Version: New version > Deploy.',
+  'bad key':'The secret word does not match the script. Type it exactly the same (capital and small letters matter).'};
 async function doSync(loud){if(!S.syncUrl||sync.busy||!navigator.onLine){if(loud&&!navigator.onLine)toast('No internet. Changes will sync later.');return}
   sync.busy=true;syncPill();
-  try{while(Q.length){const o=Q[0];const res=await fetch(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
-      const j=await res.json();if(j.error)throw new Error(j.error);Q.shift();saveQ()}
-    const res=await fetch(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now());const j=await res.json();if(j.error)throw new Error(j.error);
+  let sent=0;try{while(Q.length){const o=Q[0];await sCall(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
+      Q.shift();saveQ();sent++}
+    const j=await sCall(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now());
     const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e]));E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(E.filter(e=>e.sample));saveE();
-    sync.at=Date.now();LSset('mb-syncat',sync.at);sync.err='';if(loud)toast('Synced with your Google Sheet · '+E.length+' entries')}
-  catch(x){sync.err=x&&x.message==='bad key'?'secret word does not match the script':x&&x.message&&!/fetch|network|load/i.test(x.message)?x.message:'could not reach the sheet';if(loud)toast('Sync failed: '+sync.err)}
+    sync.at=Date.now();LSset('mb-syncat',sync.at);sync.err='';sync.rows=(j.rows||[]).length;if(loud)toast('✅ Synced with your Google Sheet'+(sent?' · sent '+sent:'')+' · '+sync.rows+' rows in the sheet')}
+  catch(x){const m=x&&x.message||'';sync.err=SYNC_ERR[m]||m||'Unknown problem';if(loud)toast('Sync failed. See Settings > Google Sheet sync.')}
   finally{sync.busy=false;render()}}
-$('#sSave').onclick=()=>{const u=$('#sUrl').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('Paste the web app link that starts with https://script.google.com/');return}
+$('#sSave').onclick=()=>{const u=$('#sUrl').value.trim().replace(/\s+/g,'');if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('Paste the web app link that starts with https://script.google.com/');return}
+  if(/\/dev(\?|$)/.test(u)){toast('This is the test (/dev) link. Use the Web app link that ends with /exec');return}
+  if(!$('#sKey').value.trim()){toast('Type your secret word');$('#sKey').focus();return}
   const first=!S.syncUrl;S.syncUrl=u;S.syncKey=$('#sKey').value.trim();saveS();
-  if(first){Q=E.filter(e=>!e.sample).map(e=>({action:'add',id:e.id,row:toRow(e)}));saveQ()}doSync(true)};
+  if(first||sync.err||!sync.at){Q=E.filter(e=>!e.sample).map(e=>({action:'add',id:e.id,row:toRow(e)}));saveQ()}doSync(true)};
 $('#sOff').onclick=()=>{S.syncUrl='';Q=[];saveS();saveQ();sync.err='';render();toast('Sync turned off')};
 window.addEventListener('online',()=>doSync(false));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){now.setTime(Date.now());doSync(false)}});
