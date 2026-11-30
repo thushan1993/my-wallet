@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.9.0';
+const VERSION='2.9.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -16,7 +16,7 @@ let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,
 let Q=LSget('mb-queue',[]);
 let skipped=[];
 const KL={in:'Income',out:'Expense',pay:'Card payment',xfer:'Transfer',lout:'Loan given',lin:'Loan repaid',bin:'Loan taken',bout:'Loan I repaid',open:'Opening balance'};
-const KS={in:'Salary, money in',out:'Cash, card or Tabby',pay:'Pay Tabby / credit card',xfer:'Send to Sri Lanka',lout:'You lent money',lin:'Paid back to you',bin:'You borrowed money',bout:'You paid someone back',open:'Money already in an account'};
+const KS={in:'Salary, money in',out:'Cash, card or Tabby',pay:'Pay Tabby / credit card',xfer:'AED ⇄ LKR, between accounts',lout:'You lent money',lin:'Paid back to you',bin:'You borrowed money',bout:'You paid someone back',open:'Money already in an account'};
 const ui={view:'home',period:'month',y:0,m:0,cv:LSget('mb-view','ALL_AED'),shown:80,kind:'out',edit:null,last:LSget('mb-last',{})};
 const now=new Date();ui.y=now.getFullYear();ui.m=now.getMonth();
 const saveE=()=>LSset('mb-entries',E),saveS=()=>LSset('mb-settings',S),saveQ=()=>LSset('mb-queue',Q);
@@ -146,7 +146,7 @@ function renderHome(){
     if(g.recvIn)lr.push({l:'Received from UAE',v:g.recvIn,col:'var(--snd)'});if(g.inc)lr.push({l:'Other income',v:g.inc,col:'var(--inc)'});
     Object.entries(g.spendC).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>lr.push({l:k,v:-v,col:'var(--exp)'}));
     if(g.lout)lr.push({l:'Loans given',v:-g.lout,col:'#ec4647'});if(g.lin)lr.push({l:'Loans paid back',v:g.lin,col:'var(--inc)'});if(g.bin)lr.push({l:'Loans I took',v:g.bin,col:'var(--inc)'});if(g.bout)lr.push({l:'Loans I paid back',v:-g.bout,col:'#ec4647'});
-    if(g.send)lr.push({l:'Sent to other accounts',v:-g.send,col:'#8aa0b8'});
+    if(g.send)lr.push({l:'Sent to UAE (AED)',v:-g.send,col:'#8aa0b8'});
     lr.push({l:'Balance now',v:lc,tot:1,col:'var(--snd)'});
     $('#lkTitle').textContent=banks('LKR').map(a=>a.name).join(', ');$('#lkNote').textContent='Money that reached Sri Lanka, and what you spent or lent from it.';wfRows($('#lk'),lr,'LKR');$('#lk').closest('.card').hidden=false}
   else $('#lk').closest('.card').hidden=true;
@@ -301,6 +301,7 @@ function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=a
   if(rateSrc==='rate'&&a&&r){const v=fc==='AED'?a*r:a/r;$('#fRecv').value=Math.round(v*100)/100}
   else if(rateSrc==='recv'&&a&&rv){$('#fRate').value=Math.round((fc==='AED'?rv/a:a/rv)*100)/100}
   const lx=lastXfer();$('#recvNote').textContent='Type today\'s rate, or the rupees that arrived. The other one fills in. '+(lx?'Last time: 1 AED = '+lx.r.toFixed(2)+' LKR ('+fmtD(lx.d)+').':'')}
+$('#fFrom').addEventListener('input',()=>{if(ui.kind!=='xfer')return;const f=$('#fFrom').value;if($('#fTo').value===f||aCur($('#fTo').value)===aCur(f)){const o=banks().find(a=>a.cur!==aCur(f))||banks().find(a=>a.id!==f);if(o)$('#fTo').value=o.id}});
 ['#fFrom','#fTo','#fAmt','#fRecv','#fRate'].forEach(s=>$(s).addEventListener('input',syncForm));
 function resetForm(){ui.edit=null;rateSrc='rate';$('#form').reset();$('#fDate').value=today();$('#fTitle').textContent='Add an entry';$('#cancelEdit').hidden=true;$('#fDel').hidden=true;fillForm(true)}
 function startEdit(id){const e=E.find(x=>x.id===id);if(!e)return;ui.edit=e;ui.kind=e.kind;go('add');fillForm(false);
