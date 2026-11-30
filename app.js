@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.5.0';
+const VERSION='2.6.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -235,7 +235,7 @@ function addMonths(d,k){const[y,m,dd]=d.split('-').map(Number);const last=new Da
 const firstOfNext=d=>{const[y,m]=d.split('-').map(Number);return iso(new Date(y,m,1))};
 function parts(e){const p=e.plan||{n:1,now:false},n=Math.max(1,p.n||1),base=Math.floor(e.amount/n*100)/100;const out=[];
   for(let i=0;i<n;i++){const amt=i===n-1?Math.round((e.amount-base*(n-1))*100)/100:base;
-    const due=n===1&&!p.now?firstOfNext(e.date):p.now?addMonths(e.date,i):addMonths(e.date,i+1);out.push({due,amt,i:i+1,n,e})}return out}
+    const due=n===1&&!p.now?monthEnd(e.date.slice(0,7)):p.now?addMonths(e.date,i):addMonths(e.date,i+1);out.push({due,amt,i:i+1,n,e})}return out}
 function schedule(id){return E.filter(e=>e.kind==='out'&&e.acct===id).flatMap(parts).sort((a,b)=>a.due<b.due?-1:1)}
 const monthEnd=ym=>{const[y,m]=ym.split('-').map(Number);return iso(new Date(y,m,0))};
 function cardPlan(id){const sch=schedule(id),ym=today().slice(0,7),end=monthEnd(ym),a=A(id);
@@ -267,7 +267,7 @@ let rateSrc='rate';
 function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),on=k==='out'&&a&&a.type==='credit';$('#wPlan').hidden=!on;if(!on)return;
   const pv=$('#fPlan').value,n=parseInt(pv),now=pv.endsWith('n'),amt=+$('#fAmt').value||0;$('#wFirst').hidden=!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
   const fake={amount:amt,date:$('#fDate').value||today(),plan:{n,now}},ps=amt?parts(fake):[];
-  $('#planNote').textContent=!amt?'':n===1?'Pay '+money(amt,a.cur)+' on '+fmtD(ps[0].due)+' (next salary).':ps.map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')}
+  $('#planNote').textContent=!amt?'':n===1?'Pay '+money(amt,a.cur)+' on '+fmtD(ps[0].due)+' (month end, full card bill).':ps.map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')}
 ['#fPlan','#fAmt','#fDate'].forEach(x=>$(x).addEventListener('input',syncPlan));
 function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=aCur($('#fTo').value);$('#curTag').textContent=fc;
   const diff=(k==='pay'||k==='xfer')&&$('#fTo').value&&fc!==tc;$('#wRecv').hidden=!diff;$('#recvNote').hidden=!diff;if(!diff)return;
