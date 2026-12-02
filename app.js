@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.12.0';
+const VERSION='2.12.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -80,7 +80,7 @@ function go(v){ui.view=v;document.querySelectorAll('.view').forEach(x=>x.classLi
   if(v==='add'&&!ui.edit)resetForm();window.scrollTo(0,0);render();
   document.querySelector('meta[name=theme-color]').content=v==='home'?'#0a2540':getComputedStyle(document.body).backgroundColor}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
-document.addEventListener('click',e=>{const ga=e.target.closest('[data-acct]');if(ga){ui.pendAcct=ga.dataset.acct;ui.period='all';$('#q').value='';$('#fType').value='';go('list');return}const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);
+document.addEventListener('click',e=>{const ga=e.target.closest('[data-acct]');if(ga){ui.pendAcct=ga.dataset.acct;ui.period='all';ui.lday=null;$('#q').value='';$('#fType').value='';go('list');return}const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);
   const q=e.target.closest('[data-quick]');if(q){ui.edit=null;ui.kind=q.dataset.quick;go('add');
     if(q.dataset.person){$('#fPer').value=q.dataset.person;perChips()}if(q.dataset.to){$('#fTo').value=q.dataset.to;syncForm()}
     if(q.dataset.from){$('#fFrom').value=q.dataset.from;syncForm()}if(q.dataset.amt)$('#fAmt').value=q.dataset.amt;$('#fAmt').focus()}});
@@ -192,18 +192,20 @@ function drawTrend(){
 const inK=e=>e.kind==='in'||e.kind==='lin'||e.kind==='bin';
 function describe(e){if(e.kind==='pay'||e.kind==='xfer')return aName(e.acct)+' → '+aName(e.to)+(aCur(e.acct)!==aCur(e.to)?' · '+money(recvOf(e),aCur(e.to))+' arrived':'');
   return [e.cat,e.person&&(e.kind==='lin'||e.kind==='bin'?'from ':'to ')+e.person,aName(e.acct)].filter(Boolean).join(' · ')}
-function renderList(){const r=range(),q=$('#q').value.trim().toLowerCase(),t=$('#fType').value,ac=ui.pendAcct!=null?ui.pendAcct:$('#fAcct').value;ui.pendAcct=null;
+function renderList(){const r=ui.lday?[ui.lday,ui.lday]:range(),q=$('#q').value.trim().toLowerCase(),t=$('#fType').value,ac=ui.pendAcct!=null?ui.pendAcct:$('#fAcct').value;ui.pendAcct=null;
   $('#fAcct').innerHTML='<option value="">All accounts</option>'+S.accts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');$('#fAcct').value=ac;
   const list=E.filter(e=>within(e,r)&&(!t||e.kind===t)&&(!ac||e.acct===ac||e.to===ac)&&(!q||[e.cat,e.note,e.person,KL[e.kind],aName(e.acct),aName(e.to)].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>a.date===b.date?(b.ts||0)-(a.ts||0):a.date<b.date?1:-1);
   const RB={};if(ac&&A(ac)){let b=+A(ac).start||0;[...E].sort((a,b)=>a.date===b.date?(a.ts||0)-(b.ts||0):a.date<b.date?-1:1).forEach(e=>{const d=eff(e,ac);if(d){b+=d;RB[e.id]=b}})}
-  $('#listTitle').textContent='Entries · '+(ac&&A(ac)?A(ac).name+' · ':'')+pName();let last='',h='';
+  const pl=ui.lday?fmtD(ui.lday):pName();document.querySelectorAll('#lSeg button').forEach(b=>b.setAttribute('aria-pressed',ui.lday?b.dataset.p==='day':b.dataset.p===ui.period));
+  $('#lNav').hidden=!ui.lday&&ui.period==='all';$('#lDay').hidden=!ui.lday;if(ui.lday)$('#lDay').value=ui.lday;$('#lLbl').textContent=pl;
+  $('#listTitle').textContent='Entries · '+(ac&&A(ac)?A(ac).name+' · ':'')+pl;let last='',h='';
   if(ac&&A(ac)){const a=A(ac),cr=a.type==='credit',nb=balance(ac,'9999-12-31');h+=`<p class="small" style="margin:0 0 8px">${esc(a.name)} now: <b>${esc(money(cr?-nb:nb,a.cur))}</b>${cr?' owed':''}. Each entry shows the balance after it. ${+a.start?'Starting balance in Settings: '+esc(money(cr?-a.start:+a.start,a.cur))+'.':''}</p>`}
   for(const e of list.slice(0,ui.shown)){if(e.date!==last){last=e.date;const d=new Date(e.date+'T00:00');h+=`<div class="day">${DOW[d.getDay()]}, ${fmtD(e.date)}</div>`}
     const neutral=e.kind==='pay'||e.kind==='xfer'||e.kind==='open';
     h+=`<button class="item" data-ed="${esc(e.id)}"><span><span class="tag">${KL[e.kind]}</span>${e.sample?'<span class="tag">sample</span>':''}</span><span class="a ${inK(e)?'in':neutral?'':'out'}">${inK(e)?'+':neutral?'':'−'}${esc(money(e.amount,aCur(e.acct)))}</span>
       <span class="d">${esc(describe(e))}${e.note?' · '+esc(e.note):''}${ac&&RB[e.id]!=null?` · <b${A(ac).type!=="credit"&&RB[e.id]<-0.004?' style="color:#d4303b"':''}>${esc(A(ac).name)} after: ${esc(money(A(ac).type==='credit'?-RB[e.id]:RB[e.id],A(ac).cur))}</b>`:''}${Q.some(o=>o.id===e.id)?' · waiting to sync':''}</span></button>`}
-  $('#rows').innerHTML=h||`<p class="empty">${E.length?'Nothing matches. Change the month on Home or the filters.':'No entries yet. Tap + to add one.'}</p>`;
+  $('#rows').innerHTML=h||`<p class="empty">${E.length?'Nothing here. Change the month or day above, or the filters.':'No entries yet. Tap + to add one.'}</p>`;
   $('#more').innerHTML=list.length>ui.shown?`<button class="btn" id="moreBtn" style="margin-top:12px">Show more</button>`:'';
   $('#skipped').textContent=skipped.length?'Rows in your sheet I could not read (check Date, Type, Amount): '+skipped.slice(0,15).join(', '):''}
 $('#rows').onclick=e=>{const b=e.target.closest('[data-ed]');if(b)startEdit(b.dataset.ed)};
@@ -343,6 +345,10 @@ $('#periodSeg').onclick=e=>{const p=e.target.dataset.p;if(p){ui.period=p;render(
 $('#viewSel').onchange=e=>{ui.cv=e.target.value;LSset('mb-view',ui.cv);render()};
 const step=d=>{if(ui.period==='month'){const t=new Date(ui.y,ui.m+d,1);ui.y=t.getFullYear();ui.m=t.getMonth()}else ui.y+=d;render()};
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+/* Entries: its own period picker (Month / Year / Day / All) */
+$('#lSeg').onclick=e=>{const p=e.target.dataset.p;if(!p)return;ui.shown=80;if(p==='day'){ui.lday=ui.lday||today()}else{ui.lday=null;ui.period=p}render()};
+const lstep=d=>{ui.shown=80;if(ui.lday){const t=new Date(ui.lday+'T00:00');t.setDate(t.getDate()+d);ui.lday=iso(t);render()}else step(d)};
+$('#lPrev').onclick=()=>lstep(-1);$('#lNext').onclick=()=>lstep(1);$('#lDay').oninput=e=>{if(e.target.value){ui.lday=e.target.value;ui.shown=80;render()}};
 let sx=null;$('#v-home').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
 $('#v-home').addEventListener('touchend',e=>{if(sx===null||ui.period==='all')return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>80&&!e.target.closest('.fig'))step(dx<0?1:-1);sx=null},{passive:true});
 
