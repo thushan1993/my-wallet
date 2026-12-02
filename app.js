@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.4';
+const VERSION='2.11.5';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -39,7 +39,7 @@ const firstBank=c=>(banks(c)[0]||banks()[0]||S.accts[0]).id;
 const AED_RE=/^\s*(aed\s*(card|bank|account)?|adcb.*)\s*$/i,LKR_RE=/^\s*(lkr\s*(card|bank|account)?|sampath.*)\s*$/i;
 function acctByName(name,cur){name=String(name||'').trim();if(!name)return null;const a=S.accts.find(x=>x.name.toLowerCase()===name.toLowerCase());if(a)return a.id;
   if(AED_RE.test(name)&&banks('AED').length)return firstBank('AED');if(LKR_RE.test(name)&&banks('LKR').length)return firstBank('LKR');
-  const id='a'+uid();S.accts.push({id,name,cur:cur||'AED',type:/tabby|card|credit|tamara/i.test(name)?'credit':'bank',start:0});saveS();return id}
+  const id='a'+uid();if(/lkr|sampath|rs\b|rupee/i.test(name))cur='LKR';else if(/aed|adcb|dirham/i.test(name))cur='AED';S.accts.push({id,name,cur:cur||'AED',type:/tabby|card|credit|tamara/i.test(name)?'credit':'bank',start:0});saveS();return id}
 
 /* migrate entries from version 1 (kinds tbuy/tpay/xfer with cur) */
 function migrate(){let ch=false;E=E.map(e=>{if(e.acct)return e;ch=true;const cur=e.cur||'AED',tab=(credits()[0]||{}).id||'tabby',b=firstBank(cur);
@@ -355,7 +355,7 @@ function renderSet(){if(document.activeElement!==$('#rate'))$('#rate').value=S.r
   const ch=(k,el)=>{$(el).innerHTML=S[k].map((c,i)=>`<span>${esc(c)}<button aria-label="Remove ${esc(c)}" data-ck="${k}" data-i="${i}">×</button></span>`).join('')};ch('catsOut','#chOut');ch('catsIn','#chIn');
   if(document.activeElement!==$('#sUrl'))$('#sUrl').value=S.syncUrl||'';if(document.activeElement!==$('#sKey'))$('#sKey').value=S.syncKey||'';
   $('#sNote').textContent=S.syncUrl?(sync.busy?'Syncing…':sync.err?'❌ Sync failed: '+sync.err:sync.at?'✅ Working. Last synced '+new Date(sync.at).toLocaleString()+(sync.rows!=null?' · '+sync.rows+' rows in the sheet':''):'Not synced yet. Tap Save and sync now.')+(Q.length?' · '+Q.length+' changes waiting to send':''):'Sync is off. Everything is saved on this phone only.';$('#sNote').style.color=S.syncUrl&&sync.err?'#d4303b':'';
-  $('#ver').textContent=VERSION}
+  $('#ver').textContent=VERSION;renderSnaps()}
 $('#acctList').addEventListener('change',e=>{const row=e.target.closest('[data-a]'),f=e.target.dataset.f;if(!row||!f)return;const a=A(row.dataset.a);if(!a)return;
   if(f==='now'){const v=+e.target.value||0,cr=a.type==='credit',cur=balance(a.id,today()),curShown=cr?-cur:cur,diff=Math.round((v-curShown)*100)/100;
     if(Math.abs(diff)>=0.01){const has=E.some(x=>x.acct===a.id);const en={id:uid(),date:today(),kind:'open',amount:diff,acct:a.id,to:'',recv:0,cat:'',person:'',note:has?'Balance correction':'Opening balance',ts:Date.now()};E.push(en);saveE();queue('add',en)}
@@ -407,6 +407,10 @@ $('#sampleAdd').onclick=()=>{if(E.some(e=>e.sample)){toast('Sample is already lo
   E.push(...s);saveE();ui.period='month';ui.y=now.getFullYear();ui.m=now.getMonth();toast('Sample year loaded');go('home')};
 $('#sampleDel').onclick=()=>{const n=E.filter(e=>e.sample).length;E=E.filter(e=>!e.sample);saveE();toast(n?'Sample removed':'No sample to remove');render()};
 
+function renderSnaps(){const a=LSget('mb-snaps',[]),el=$('#snaps');if(!el)return;el.innerHTML=a.length?'<p class="small mute" style="margin:8px 0 4px">Automatic safety copies (made before the app changed your data):</p>'+a.map((x,i)=>`<button class="btn" data-snap="${i}" style="margin:4px 6px 0 0">Restore copy from ${esc(new Date(x.at).toLocaleString())} (${x.E.filter(e=>!e.sample).length} entries)</button>`).join(''):''}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-snap]');if(!b)return;const x=LSget('mb-snaps',[])[+b.dataset.snap];if(!x)return;
+  snap('before restore');E=x.E;const keep={syncUrl:S.syncUrl,syncKey:S.syncKey};S={...x.S,...keep,merged2114:1,rep2115:1};saveE();saveS();
+  if(S.syncUrl){Q=E.filter(e=>!e.sample).map(e=>({action:'update',id:e.id,row:toRow(e)}));saveQ()}toast('Restored '+E.length+' entries');render();renderSnaps()});
 $('#bExp').onclick=async()=>{const data=JSON.stringify({app:'my-wallet',version:VERSION,saved:new Date().toISOString(),entries:E,settings:{...S,syncKey:''}},null,1);
   const name='my-wallet-backup-'+today()+'.json';const file=new File([data],name,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -434,16 +438,17 @@ function pDate(s){s=String(s||'').trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-
 function pKind(s){s=String(s||'').toLowerCase();if(/opening|balance|correction/.test(s))return 'open';if(s.includes('tabby')||s.includes('card'))return /pay|paid|settle/.test(s)?'pay':'tbuy';if(/transfer|sent|send|remit/.test(s))return 'xfer';
   if(/borrow|taken|took|i repaid|i paid|my loan/.test(s))return /repa|back|return|paid|settle/.test(s)?'bout':'bin';if(/loan|lend/.test(s))return /repa|back|return|receiv|got/.test(s)?'lin':'lout';if(/income|salary|earn/.test(s))return 'in';if(/expense|spend|spent|bill|purchase/.test(s))return 'out';return null}
 const pNum=s=>{const v=parseFloat(String(s??'').replace(/[^0-9.\-]/g,''));return isFinite(v)?v:NaN};
-function fromRows(rows){const out=[],bad=[];rows.forEach((r,i)=>{const g=k=>{const key=Object.keys(r).find(x=>x.trim().toLowerCase().startsWith(k));return key?String(r[key]??'').trim():''};
+let rowFix=[];function fromRows(rows){rowFix=[];const out=[],bad=[];rows.forEach((r,i)=>{const g=k=>{const key=Object.keys(r).find(x=>x.trim().toLowerCase().startsWith(k));return key?String(r[key]??'').trim():''};
   const date=pDate(g('date'));let kind=pKind(g('type'));const amount=kind==='open'?pNum(g('amount')):Math.abs(pNum(g('amount')));let cur=g('currenc').toUpperCase();cur=/LKR|RS|RUP/.test(cur)?'LKR':'AED';
   if(!date||!kind||!(kind==='open'?amount:amount>0)){if(g('date')||g('amount'))bad.push(i+2);return}
   let acct=acctByName(g('account'),cur),to=acctByName(g('to acc'),cur);
   if(kind==='tbuy'){kind='out';acct=acct&&A(acct).type==='credit'?acct:(credits()[0]||{}).id||firstBank(cur)}
   if(!acct)acct=firstBank(cur);
   if(kind==='pay'&&!to)to=(credits()[0]||{}).id;if(kind==='xfer'&&!to)to=firstBank('LKR');
+  let fixedTo=false;if(kind==='xfer'&&to&&to===acct){const o=banks().find(a=>a.cur!==aCur(acct));if(o){to=o.id;fixedTo=true}}
   if((kind==='pay'||kind==='xfer')&&(!to||to===acct)){bad.push(i+2);return}
   const inst=g('install'),pn=parseInt(inst)||0;
-  out.push({...(kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0})});skipped=bad;return out}
+  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0})});skipped=bad;return out}
 async function sCall(url,opt){let res;try{res=await fetch(url,opt)}catch(x){throw new Error('NET')}
   const t=await res.text();let j;try{j=JSON.parse(t)}catch(_){throw new Error(/accounts\.google|ServiceLogin|signin/i.test(t)?'LOGIN':'SCRIPT')}
   if(j&&j.error)throw new Error(j.error);return j}
@@ -456,7 +461,7 @@ async function doSync(loud){if(!S.syncUrl||sync.busy||!navigator.onLine){if(loud
   let sent=0;try{while(Q.length){const o=Q[0];await sCall(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
       Q.shift();saveQ();sent++}
     const j=await sCall(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now());
-    const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e]));E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(E.filter(e=>e.sample));saveE();
+    const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e])),ids=new Set(fresh.map(e=>e.id)),keepLocal=E.filter(e=>!e.sample&&!ids.has(e.id));if(keepLocal.length)snap('before sync');E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(keepLocal,E.filter(e=>e.sample));saveE();if(keepLocal.length){keepLocal.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}const rf=rowFix.length?E.filter(e=>rowFix.includes(e.id)):[];if(rf.length&&!sync.rf){sync.rf=1;rf.forEach(e=>Q.push({action:'update',id:e.id,row:toRow(e)}));saveQ()}if(repairLkr()||rf.length)setTimeout(()=>doSync(false),500);
     sync.at=Date.now();LSset('mb-syncat',sync.at);sync.err='';sync.rows=(j.rows||[]).length;if(loud)toast('✅ Synced with your Google Sheet'+(sent?' · sent '+sent:'')+' · '+sync.rows+' rows in the sheet')}
   catch(x){const m=x&&x.message||'';sync.err=SYNC_ERR[m]||m||'Unknown problem';if(loud)toast('Sync failed. See Settings > Google Sheet sync.')}
   finally{sync.busy=false;render()}}
@@ -473,8 +478,18 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo&&undo();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:4500)}
 
 /* ---------- start ---------- */
+/* safety copies of all data before any automatic fix (last 3) */
+function snap(why){try{const a=LSget('mb-snaps',[]);a.unshift({at:Date.now(),why,E:JSON.parse(JSON.stringify(E)),S:JSON.parse(JSON.stringify({...S,syncKey:''}))});LSset('mb-snaps',a.slice(0,3))}catch(x){}}
+/* one time: LKR entries that a name mix-up put under an AED account go back to the LKR bank */
+function repairLkr(){const fix=[];let lk=banks('LKR')[0];
+  const LK_IDS=['mx3lrp67i127ph','mx3lwi30h8def6','mx4f4trefke6o4'];
+  const need=E.some(e=>(LK_IDS.includes(e.id)&&aCur(e.acct)!=='LKR')||(e.kind==='xfer'&&e.to&&e.to===e.acct));
+  if(need){snap('before LKR fix');if(!lk){lk={id:'lkr'+uid(),name:'Sampath Bank',cur:'LKR',type:'bank',start:0};S.accts.push(lk)}
+    E.forEach(e=>{if(LK_IDS.includes(e.id)&&aCur(e.acct)!=='LKR'){e.acct=lk.id;fix.push(e)}
+      if(e.kind==='xfer'&&e.to&&e.to===e.acct&&aCur(e.acct)==='AED'){e.to=lk.id;fix.push(e)}})}
+  if(!fix.length)return false;S.rep2115=1;saveS();saveE();if(S.syncUrl){fix.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}return true}
 /* one time: keep ONE AED bank (ADCB) and ONE LKR bank (Sampath Bank); move every entry of the duplicates into it */
-function mergeBanks(){if(S.merged2114)return;const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
+function mergeBanks(){if(S.merged2114)return;snap('before account merge');const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
   [['AED',AED_RE,'ADCB','aed'],['LKR',LKR_RE,'Sampath Bank','lkr']].forEach(([cur,re,nm,defId])=>{
     const g=S.accts.filter(a=>a.cur===cur&&(a.type==='bank'||re.test(a.name))&&!/tabby|tamara|credit/i.test(a.name));if(!g.length)return;
     const keep=g.slice().sort((a,b)=>cnt(b.id)-cnt(a.id)||(a.id===defId?-1:b.id===defId?1:0))[0];
@@ -482,7 +497,7 @@ function mergeBanks(){if(S.merged2114)return;const moved=new Set(),cnt=id=>E.fil
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();
+mergeBanks();repairLkr();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
