@@ -198,10 +198,11 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
     <div id="wPlan" hidden class="set" style="gap:10px">
       <p class="small" id="cardNote" style="margin:0"></p>
       <button type="button" class="btn" id="splitTgl" style="align-self:flex-start">Split into parts?</button>
-      <div id="wSplit" hidden class="set" style="gap:10px"><label>How to split<select id="fPlan">
-        <option value="now">1st part now from ADCB, rest monthly</option>
+      <div id="wSplit" hidden class="set" style="gap:10px"><label id="wShop" hidden>Shop<input id="fShop" list="shops" maxlength="30" placeholder="e.g. Noon, Amazon"><datalist id="shops"><option value="Noon"><option value="Amazon"><option value="Namshi"></datalist></label>
+      <label>How to split<select id="fPlan">
+        <option value="now">1st part paid now, rest monthly</option>
         <option value="later">All parts monthly, from next month</option></select></label>
-      <div id="wParts" hidden><label>How many parts?<input id="fParts" type="number" inputmode="numeric" min="2" max="36" step="1" value="4"></label>
+      <div id="wParts"><label>How many months (parts)?<input id="fParts" type="number" inputmode="numeric" min="2" max="36" step="1" value="4"></label>
         <div class="row" id="partBtns" style="justify-content:flex-start;gap:8px;margin-top:8px"><button type="button" class="btn" data-n="2">2</button><button type="button" class="btn" data-n="3">3</button><button type="button" class="btn" data-n="4">4</button><button type="button" class="btn" data-n="6">6</button><button type="button" class="btn" data-n="12">12</button></div></div>
       <label id="wFirst" hidden>Pay the 1st part now from<select id="fFirst"></select></label></div>
       <p class="small mute" id="planNote" style="margin:0"></p>

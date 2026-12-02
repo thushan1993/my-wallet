@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.7';
+const VERSION='2.12.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -299,12 +299,12 @@ let rateSrc='rate';
 function planVal(){const v=$('#fPlan').value;if(!ui.split)return{n:1,now:false};return{n:Math.max(2,Math.min(36,Math.round(+$('#fParts').value)||4)),now:v==='now'}}
 $('#splitTgl').onclick=()=>{ui.split=!ui.split;syncPlan()};
 $('#partBtns').onclick=ev=>{const b=ev.target.closest('[data-n]');if(b){$('#fParts').value=b.dataset.n;syncPlan()}};
-function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),on=k==='out'&&a&&a.type==='credit';$('#wPlan').hidden=!on;if(!on)return;$('#wSplit').hidden=!ui.split;$('#splitTgl').textContent=ui.split?'✕ Don\'t split, add to the card bill':'Split into parts?';document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
-  const {n,now}=planVal(),amt=+$('#fAmt').value||0;$('#wFirst').hidden=!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
+function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),bank=!!a&&a.type!=='credit',on=k==='out'&&a&&(!bank||!ui.edit);$('#wPlan').hidden=!on;if(!on)return;if(bank&&ui.edit)ui.split=false;$('#wSplit').hidden=!ui.split;$('#wShop').hidden=!bank;$('#splitTgl').textContent=bank?(ui.split?'✕ No installments, pay the full amount now':'Pay in installments? (Noon, Amazon…)'):(ui.split?'✕ Don\'t split, add to the card bill':'Split into parts?');document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
+  const {n,now}=planVal(),amt=+$('#fAmt').value||0;$('#wFirst').hidden=bank||!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
   const fake={amount:amt,date:$('#fDate').value||today(),plan:{n,now}},ps=amt?parts(fake):[];
   {const owe=-balance(a.id,'9999-12-31')+(ui.edit&&ui.edit.acct===a.id?-ui.edit.amount:0)+amt,lim=+a.limit||0;
-    $('#cardNote').innerHTML=ui.split?'':'No money leaves your pocket now. It is added to the '+esc(a.name)+' bill, paid at month end from your salary.<br><b>'+esc(a.name)+' owed after this: '+esc(money(owe,a.cur))+'</b>'+(lim?' · limit left '+esc(money(lim-owe,a.cur)):'')}
-  $('#planNote').textContent=!amt||!ui.split?'':ps.map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')}
+    $('#cardNote').innerHTML=bank||ui.split?'':'No money leaves your pocket now. It is added to the '+esc(a.name)+' bill, paid at month end from your salary.<br><b>'+esc(a.name)+' owed after this: '+esc(money(owe,a.cur))+'</b>'+(lim?' · limit left '+esc(money(lim-owe,a.cur)):'')}
+  $('#planNote').textContent=!amt||!ui.split?'':(bank&&now?'Today from '+a.name+': '+money(ps[0].amt,a.cur)+'. Then ':'')+ps.slice(bank&&now?1:0).map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')+(bank?' ('+(ps.length-(now?1:0))+' monthly payments left)':'')}
 ['#fPlan','#fParts','#fAmt','#fDate'].forEach(x=>$(x).addEventListener('input',syncPlan));
 function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=aCur($('#fTo').value);$('#curTag').textContent=fc;
   const diff=(k==='pay'||k==='xfer')&&$('#fTo').value&&fc!==tc;$('#wRecv').hidden=!diff;$('#recvNote').hidden=!diff;if(!diff)return;
@@ -327,10 +327,13 @@ $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.k
   if(two&&(!$('#fTo').value||$('#fTo').value===$('#fFrom').value)){toast(k==='pay'?'Add a credit card in Settings first':'Pick two different accounts');return}
   const e={id:ui.edit?ui.edit.id:uid(),date:$('#fDate').value||today(),kind:k,amount:Math.round(amt*100)/100,acct:$('#fFrom').value,to:two?$('#fTo').value:'',
     recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?($('#fCat').value==='Other'&&$('#fCatO').value.trim()?$('#fCatO').value.trim():$('#fCat').value):'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};if(ui.edit&&ui.edit.int)e.int=ui.edit.int;
+  let instBank=null;if(k==='out'&&A(e.acct).type!=='credit'&&ui.split&&!ui.edit){instBank=e.acct;const shop=$('#fShop').value.trim()||'Shop',nm=shop+' installments';
+    let c=S.accts.find(x=>x.type==='credit'&&x.name.toLowerCase()===nm.toLowerCase());if(!c){c={id:'a'+uid(),name:nm,cur:A(instBank).cur,type:'credit',start:0};S.accts.push(c);saveS()}
+    e.acct=c.id;if(!e.note)e.note=shop+' purchase'}
   if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(e.plan.n===1&&!e.plan.now)delete e.plan}
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
-  let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
-  saveE();if(firstPay)queue('add',firstPay);if(e.recv>0&&aCur(e.acct)!==aCur(e.to)){const r=aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv;S.rate=Math.round(r*100)/100;saveS()}ui.last[k]=e.acct;LSset('mb-last',ui.last);if(!e.sample)queue(was?'update':'add',e);
+  let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:instBank||$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
+  saveE();if(firstPay)queue('add',firstPay);if(e.recv>0&&aCur(e.acct)!==aCur(e.to)){const r=aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv;S.rate=Math.round(r*100)/100;saveS()}ui.last[k]=instBank||e.acct;LSset('mb-last',ui.last);if(!e.sample)queue(was?'update':'add',e);
   resetForm();nowStrip();{const ids=[...new Set([e.acct,e.to,firstPay&&firstPay.acct].filter(Boolean))];toast((was?'Saved. ':'Saved ✓ ')+ids.map(id=>aName(id)+' now '+nowBal(id)).join(' · '))}if(was)go('list');else $('#fAmt').focus()};
 $('#fDel').onclick=()=>{const e=ui.edit;if(!e)return;const linked=E.filter(x=>x.link===e.id);E=E.filter(x=>x.id!==e.id&&x.link!==e.id);saveE();if(!e.sample){queue('delete',e);linked.forEach(x=>queue('delete',x))}resetForm();go('list');
   toast(linked.length?'Entry and its 1st payment deleted':'Entry deleted',()=>{E.push(e,...linked);saveE();if(!e.sample){queue('add',e);linked.forEach(x=>queue('add',x))}render()})};
