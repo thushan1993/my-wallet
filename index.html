@@ -196,13 +196,14 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
     </div>
     <p class="small mute" id="recvNote" hidden></p>
     <div id="wPlan" hidden class="set" style="gap:10px">
-      <label>How will you pay this card?<select id="fPlan">
-        <option value="full">Tabby card: full bill at month end</option>
-        <option value="now">Split: 1st part now, rest monthly</option>
-        <option value="later">Split: all monthly, from next month</option></select></label>
+      <p class="small" id="cardNote" style="margin:0"></p>
+      <button type="button" class="btn" id="splitTgl" style="align-self:flex-start">Split into parts?</button>
+      <div id="wSplit" hidden class="set" style="gap:10px"><label>How to split<select id="fPlan">
+        <option value="now">1st part now from ADCB, rest monthly</option>
+        <option value="later">All parts monthly, from next month</option></select></label>
       <div id="wParts" hidden><label>How many parts?<input id="fParts" type="number" inputmode="numeric" min="2" max="36" step="1" value="4"></label>
         <div class="row" id="partBtns" style="justify-content:flex-start;gap:8px;margin-top:8px"><button type="button" class="btn" data-n="2">2</button><button type="button" class="btn" data-n="3">3</button><button type="button" class="btn" data-n="4">4</button><button type="button" class="btn" data-n="6">6</button><button type="button" class="btn" data-n="12">12</button></div></div>
-      <label id="wFirst" hidden>Pay the 1st part now from<select id="fFirst"></select></label>
+      <label id="wFirst" hidden>Pay the 1st part now from<select id="fFirst"></select></label></div>
       <p class="small mute" id="planNote" style="margin:0"></p>
     </div>
     <label id="wCat">Category<select id="fCat"></select></label>
@@ -230,7 +231,7 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
 <!-- LOANS & CARDS -->
 <main id="v-more" class="view"><div class="pad" style="padding-top:calc(18px + var(--st))"><div class="wrap grid g2">
   <section class="card"><div class="row"><h3>Credit cards</h3></div>
-    <p class="note">Tabby card: buy all month, pay the full bill at month end. Split purchases: 1st part paid now, the rest on their due dates.</p><div id="cards"></div></section>
+    <p class="note">Tabby card works like a credit card: buy all month, pay the full bill from ADCB at month end. Split purchases (if you choose "Split into parts"): 1st part paid now, the rest on their due dates.</p><div id="cards"></div></section>
   <section class="card"><div class="row"><h3>Money I lent</h3><button class="btn" data-quick="lout">+ I lent</button></div>
     <p class="note">Tap a person when they pay you back. Each loan stays in its own currency.</p><div class="cats" id="loans"></div></section>
   <section class="card"><div class="row"><h3>Money I borrowed</h3><button class="btn" data-quick="bin">+ I borrowed</button></div>

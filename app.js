@@ -1,17 +1,17 @@
 'use strict';
 {
-const VERSION='2.10.0';
+const VERSION='2.11.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('Phone storage is full. Save a backup and delete old entries.');return false}};
 
 /* ---------- state ---------- */
-const DEF_ACCTS=[{id:'aed',name:'AED Card',cur:'AED',type:'bank',start:0},{id:'lkr',name:'LKR Bank',cur:'LKR',type:'bank',start:0},{id:'tabby',name:'Tabby',cur:'AED',type:'credit',start:0}];
+const DEF_ACCTS=[{id:'aed',name:'ADCB',cur:'AED',type:'bank',start:0},{id:'lkr',name:'Sampath Bank',cur:'LKR',type:'bank',start:0},{id:'tabby',name:'Tabby',cur:'AED',type:'credit',start:0}];
 const DEF={rate:90,accts:DEF_ACCTS,
   catsOut:['Food & groceries','Rent','WiFi','DU bill','Wife online purchases','Online settlements','Amma / family','Sri Lanka home','Transport','Shopping','Health','Eating out','Other'],
   catsIn:['Salary','Bonus','Freelance','Gifts','Refunds','Other'],syncUrl:'',syncKey:''};
-let S={...DEF,...LSget('mb-settings',{})};if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
+let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.id==='aed'&&a.name==='AED Card')a.name='ADCB';if(a.id==='lkr'&&a.name==='LKR Bank')a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
 let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,note,ts,sample?}
 let Q=LSget('mb-queue',[]);
 let skipped=[];
@@ -120,7 +120,7 @@ function renderHome(){
   $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample year in Settings';
   // account tiles
   $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
-    const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" data-go="more"><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed'):'balance'}</p></button>`}).join('');
+    const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" data-go="more"><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed')+(+a.limit?' · limit left '+money(+a.limit+b,a.cur):''):'balance'}</p></button>`}).join('');
   // salary plan waterfall
   const other=close-open-(f.open+f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.bin-f.bout+f.intr+f.recvIn);
   const rows=[{l:ui.period==='month'?'Carried from last month':'Starting balance',v:open,tot:1,col:'#8aa0b8'}];
@@ -214,7 +214,7 @@ function renderMore(){
     const bought=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.date.startsWith(ym)).reduce((s,e)=>s+e.amount,0);
     const fk=Object.keys(cp.fut).filter(k=>cp.fut[k]>0.004).sort().slice(0,6);
     const plans=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.plan&&e.plan.n>1).map(e=>{const ps=parts(e),left=ps.filter(x=>x.due>t).length;return{e,left,ps}}).filter(x=>x.left>0);
-    return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>
+    return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(+a.limit-owed,a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
       <span class="s">Due this month: <b>${esc(money(cp.dueNow,a.cur))}</b>${cp.paidThis?' (already paid '+esc(money(cp.paidThis,a.cur))+')':''} · bought this month ${esc(money(bought,a.cur))}</span></div>
       ${fk.length?`<table class="mini" style="margin-top:6px"><tr><th>Coming months</th><th class="num">To pay</th></tr>${fk.map(k=>{const[y,m]=k.split('-');return`<tr><td>${MONL[m-1]} ${y}</td><td class="num">${esc(money(cp.fut[k],a.cur))}</td></tr>`}).join('')}</table>`:''}
       ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${esc(x.e.note||x.e.cat||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[0].amt,a.cur))}</div>`).join('')}`:''}
@@ -292,12 +292,15 @@ $('#perChips').onclick=ev=>{const b=ev.target.closest('[data-pn]');if(b){$('#fPe
 /* transfers between AED and LKR: enter today's rate OR the LKR that arrived; the other is worked out */
 const defRate=()=>{const lx=lastXfer();return lx?Math.round(lx.r*100)/100:rate()};
 let rateSrc='rate';
-function planVal(){const v=$('#fPlan').value;if(v==='full')return{n:1,now:false};return{n:Math.max(2,Math.min(36,Math.round(+$('#fParts').value)||4)),now:v==='now'}}
+function planVal(){const v=$('#fPlan').value;if(!ui.split)return{n:1,now:false};return{n:Math.max(2,Math.min(36,Math.round(+$('#fParts').value)||4)),now:v==='now'}}
+$('#splitTgl').onclick=()=>{ui.split=!ui.split;syncPlan()};
 $('#partBtns').onclick=ev=>{const b=ev.target.closest('[data-n]');if(b){$('#fParts').value=b.dataset.n;syncPlan()}};
-function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),on=k==='out'&&a&&a.type==='credit';$('#wPlan').hidden=!on;if(!on)return;$('#wParts').hidden=$('#fPlan').value==='full';document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
+function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),on=k==='out'&&a&&a.type==='credit';$('#wPlan').hidden=!on;if(!on)return;$('#wSplit').hidden=!ui.split;$('#splitTgl').textContent=ui.split?'✕ Don\'t split, add to the card bill':'Split into parts?';document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
   const {n,now}=planVal(),amt=+$('#fAmt').value||0;$('#wFirst').hidden=!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
   const fake={amount:amt,date:$('#fDate').value||today(),plan:{n,now}},ps=amt?parts(fake):[];
-  $('#planNote').textContent=!amt?'':n===1?'Pay '+money(amt,a.cur)+' on '+fmtD(ps[0].due)+' (month end, full card bill).':ps.map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')}
+  {const owe=-balance(a.id,'9999-12-31')+(ui.edit&&ui.edit.acct===a.id?-ui.edit.amount:0)+amt,lim=+a.limit||0;
+    $('#cardNote').innerHTML=ui.split?'':'No money leaves your pocket now. It is added to the '+esc(a.name)+' bill, paid at month end from your salary.<br><b>'+esc(a.name)+' owed after this: '+esc(money(owe,a.cur))+'</b>'+(lim?' · limit left '+esc(money(lim-owe,a.cur)):'')}
+  $('#planNote').textContent=!amt||!ui.split?'':ps.map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')}
 ['#fPlan','#fParts','#fAmt','#fDate'].forEach(x=>$(x).addEventListener('input',syncPlan));
 function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=aCur($('#fTo').value);$('#curTag').textContent=fc;
   const diff=(k==='pay'||k==='xfer')&&$('#fTo').value&&fc!==tc;$('#wRecv').hidden=!diff;$('#recvNote').hidden=!diff;if(!diff)return;
@@ -310,10 +313,10 @@ function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=a
   const lx=lastXfer();$('#recvNote').textContent='Type today\'s rate, or the rupees that arrived. The other one fills in. '+(lx?'Last time: 1 AED = '+lx.r.toFixed(2)+' LKR ('+fmtD(lx.d)+').':'')}
 $('#fFrom').addEventListener('input',()=>{if(ui.kind!=='xfer')return;const f=$('#fFrom').value;if($('#fTo').value===f||aCur($('#fTo').value)===aCur(f)){const o=banks().find(a=>a.cur!==aCur(f))||banks().find(a=>a.id!==f);if(o)$('#fTo').value=o.id}});
 ['#fFrom','#fTo','#fAmt','#fRecv','#fRate'].forEach(s=>$(s).addEventListener('input',syncForm));
-function resetForm(){ui.edit=null;rateSrc='rate';$('#form').reset();$('#fDate').value=today();$('#fTitle').textContent='Add an entry';$('#cancelEdit').hidden=true;$('#fDel').hidden=true;fillForm(true)}
+function resetForm(){ui.edit=null;ui.split=false;rateSrc='rate';$('#form').reset();$('#fDate').value=today();$('#fTitle').textContent='Add an entry';$('#cancelEdit').hidden=true;$('#fDel').hidden=true;fillForm(true)}
 function startEdit(id){const e=E.find(x=>x.id===id);if(!e)return;ui.edit=e;ui.kind=e.kind;go('add');fillForm(false);
   $('#fFrom').value=e.acct;if(e.to)$('#fTo').value=e.to;$('#fAmt').value=e.amount;$('#fCat').value=e.cat||'';$('#fPer').value=e.person||'';syncCat();perChips();$('#fRecv').value=e.recv||'';rateSrc='recv';$('#fRate').value=e.recv&&aCur(e.acct)!==aCur(e.to)?Math.round((aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv)*100)/100:'';
-  $('#fDate').value=e.date;$('#fNote').value=e.note||'';$('#fPlan').value=!e.plan||(e.plan.n===1&&!e.plan.now)?'full':e.plan.now?'now':'later';$('#fParts').value=e.plan&&e.plan.n>1?e.plan.n:4;syncForm();$('#fTitle').textContent='Edit entry';$('#cancelEdit').hidden=false;$('#fDel').hidden=false;$('#fGo').textContent='Save changes'}
+  $('#fDate').value=e.date;$('#fNote').value=e.note||'';ui.split=!!(e.plan&&(e.plan.n>1||e.plan.now));$('#fPlan').value=e.plan&&e.plan.now?'now':'later';$('#fParts').value=e.plan&&e.plan.n>1?e.plan.n:4;syncForm();$('#fTitle').textContent='Edit entry';$('#cancelEdit').hidden=false;$('#fDel').hidden=false;$('#fGo').textContent='Save changes'}
 $('#cancelEdit').onclick=()=>{resetForm();go('list')};
 $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.kind==='open'?!amt:!(amt>0)){$('#fAmt').focus();return}
   const k=ui.kind,two=k==='pay'||k==='xfer';if(['lout','lin','bin','bout'].includes(k)&&!$('#fPer').value.trim()){$('#fPer').focus();toast('Add the person\'s name');return}
@@ -342,6 +345,7 @@ function renderSet(){if(document.activeElement!==$('#rate'))$('#rate').value=S.r
     <label>Name<input class="in" data-f="name" value="${esc(a.name)}" maxlength="30"></label>
     <label>Currency<select class="in" data-f="cur"><option${a.cur==='AED'?' selected':''}>AED</option><option${a.cur==='LKR'?' selected':''}>LKR</option></select></label>
     <label>Type<select class="in" data-f="type"><option value="bank"${a.type==='bank'?' selected':''}>Bank / cash</option><option value="credit"${a.type==='credit'?' selected':''}>Credit card</option></select></label>
+    ${a.type==='credit'?`<div class="full"><label>Credit limit<input class="in" data-f="limit" type="number" step="1" inputmode="decimal" value="${+a.limit||''}" placeholder="e.g. 5000"></label></div>`:''}
     <div class="full"><label>${a.type==='credit'?'Owed now (as Tabby app shows)':'Balance now (as your bank app shows)'}<input class="in" data-f="now" type="number" step="0.01" inputmode="decimal" value="${(()=>{const b=balance(a.id,today());return Math.round((a.type==='credit'?-b:b)*100)/100})()}"></label></div>
     <div class="full"><label>${a.type==='credit'?'Owed at start':'Starting balance'}<input class="in" data-f="start" type="number" step="0.01" inputmode="decimal" value="${a.type==='credit'?(-(+a.start||0)||''):(+a.start||'')}" placeholder="0"></label><button class="btn" data-rm="${esc(a.id)}">Remove</button></div></div>`).join('');
   const ch=(k,el)=>{$(el).innerHTML=S[k].map((c,i)=>`<span>${esc(c)}<button aria-label="Remove ${esc(c)}" data-ck="${k}" data-i="${i}">×</button></span>`).join('')};ch('catsOut','#chOut');ch('catsIn','#chIn');
@@ -352,7 +356,7 @@ $('#acctList').addEventListener('change',e=>{const row=e.target.closest('[data-a
   if(f==='now'){const v=+e.target.value||0,cr=a.type==='credit',cur=balance(a.id,today()),curShown=cr?-cur:cur,diff=Math.round((v-curShown)*100)/100;
     if(Math.abs(diff)>=0.01){const has=E.some(x=>x.acct===a.id);const en={id:uid(),date:today(),kind:'open',amount:diff,acct:a.id,to:'',recv:0,cat:'',person:'',note:has?'Balance correction':'Opening balance',ts:Date.now()};E.push(en);saveE();queue('add',en)}
     if(Math.abs(diff)>=0.01)toast(a.name+' now '+nowBal(a.id)+' (saved as an entry today)');renderSet();return}
-  if(f==='start'){const v=+e.target.value||0;a.start=a.type==='credit'?-v:v}else if(f==='name'){const v=e.target.value.trim();if(v)a.name=v}else a[f]=e.target.value;
+  if(f==='limit'){a.limit=Math.abs(+e.target.value||0)}else if(f==='start'){const v=+e.target.value||0;a.start=a.type==='credit'?-v:v}else if(f==='name'){const v=e.target.value.trim();if(v)a.name=v}else a[f]=e.target.value;
   saveS();if(f==='type'){e.target.blur();renderSet()}});
 $('#acctList').addEventListener('click',e=>{const id=e.target.dataset.rm;if(!id)return;if(E.some(x=>x.acct===id||x.to===id)){toast('This account has entries. Delete or move them first.');return}
   if(S.accts.length<=1)return;S.accts=S.accts.filter(a=>a.id!==id);saveS();renderSet()});
