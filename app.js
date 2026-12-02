@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.5';
+const VERSION='2.11.6';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -122,7 +122,7 @@ function renderHome(){
   $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample year in Settings';
   // account tiles
   $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
-    const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" ${cr?'data-go="more"':`data-acct="${esc(a.id)}"`}><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed')+(+a.limit?' · limit left '+money(+a.limit+b,a.cur):''):'balance'}</p></button>`}).join('');
+    const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" ${cr?'data-go="more"':`data-acct="${esc(a.id)}"`}><small>${esc(a.name)}</small><b>${esc(money(cr?Math.max(0,-b):b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':b>0.004?'paid '+money(b,a.cur)+' more than the purchases you added. Add the old bill in Settings > Accounts > Owed at start':'nothing owed')+(+a.limit?' · limit left '+money(Math.min(+a.limit,+a.limit+b),a.cur):''):'balance'}</p></button>`}).join('');
   // salary plan waterfall
   const other=close-open-(f.open+f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.bin-f.bout+f.intr+f.recvIn);
   const rows=[{l:ui.period==='month'?'Carried from last month':'Starting balance',v:open,tot:1,col:'#8aa0b8'}];
@@ -218,7 +218,7 @@ function renderMore(){
     const bought=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.date.startsWith(ym)).reduce((s,e)=>s+e.amount,0);
     const fk=Object.keys(cp.fut).filter(k=>cp.fut[k]>0.004).sort().slice(0,6);
     const plans=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.plan&&e.plan.n>1).map(e=>{const ps=parts(e),left=ps.filter(x=>x.due>t).length;return{e,left,ps}}).filter(x=>x.left>0);
-    return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(+a.limit-owed,a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
+    return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(Math.min(+a.limit,+a.limit-owed),a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
       <span class="s">Due this month: <b>${esc(money(cp.dueNow,a.cur))}</b>${cp.paidThis?' (already paid '+esc(money(cp.paidThis,a.cur))+')':''} · bought this month ${esc(money(bought,a.cur))}</span></div>
       ${fk.length?`<table class="mini" style="margin-top:6px"><tr><th>Coming months</th><th class="num">To pay</th></tr>${fk.map(k=>{const[y,m]=k.split('-');return`<tr><td>${MONL[m-1]} ${y}</td><td class="num">${esc(money(cp.fut[k],a.cur))}</td></tr>`}).join('')}</table>`:''}
       ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${esc(x.e.note||x.e.cat||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[0].amt,a.cur))}</div>`).join('')}`:''}
