@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.2';
+const VERSION='2.11.3';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -78,7 +78,7 @@ function go(v){ui.view=v;document.querySelectorAll('.view').forEach(x=>x.classLi
   if(v==='add'&&!ui.edit)resetForm();window.scrollTo(0,0);render();
   document.querySelector('meta[name=theme-color]').content=v==='home'?'#0a2540':getComputedStyle(document.body).backgroundColor}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
-document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);
+document.addEventListener('click',e=>{const ga=e.target.closest('[data-acct]');if(ga){ui.pendAcct=ga.dataset.acct;ui.period='all';$('#q').value='';$('#fType').value='';go('list');return}const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);
   const q=e.target.closest('[data-quick]');if(q){ui.edit=null;ui.kind=q.dataset.quick;go('add');
     if(q.dataset.person){$('#fPer').value=q.dataset.person;perChips()}if(q.dataset.to){$('#fTo').value=q.dataset.to;syncForm()}
     if(q.dataset.from){$('#fFrom').value=q.dataset.from;syncForm()}if(q.dataset.amt)$('#fAmt').value=q.dataset.amt;$('#fAmt').focus()}});
@@ -120,7 +120,7 @@ function renderHome(){
   $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample year in Settings';
   // account tiles
   $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
-    const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" data-go="more"><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed')+(+a.limit?' · limit left '+money(+a.limit+b,a.cur):''):'balance'}</p></button>`}).join('');
+    const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" ${cr?'data-go="more"':`data-acct="${esc(a.id)}"`}><small>${esc(a.name)}</small><b>${esc(money(cr?-b:b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':'nothing owed')+(+a.limit?' · limit left '+money(+a.limit+b,a.cur):''):'balance'}</p></button>`}).join('');
   // salary plan waterfall
   const other=close-open-(f.open+f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.bin-f.bout+f.intr+f.recvIn);
   const rows=[{l:ui.period==='month'?'Carried from last month':'Starting balance',v:open,tot:1,col:'#8aa0b8'}];
@@ -190,15 +190,17 @@ function drawTrend(){
 const inK=e=>e.kind==='in'||e.kind==='lin'||e.kind==='bin';
 function describe(e){if(e.kind==='pay'||e.kind==='xfer')return aName(e.acct)+' → '+aName(e.to)+(aCur(e.acct)!==aCur(e.to)?' · '+money(recvOf(e),aCur(e.to))+' arrived':'');
   return [e.cat,e.person&&(e.kind==='lin'||e.kind==='bin'?'from ':'to ')+e.person,aName(e.acct)].filter(Boolean).join(' · ')}
-function renderList(){const r=range(),q=$('#q').value.trim().toLowerCase(),t=$('#fType').value,ac=$('#fAcct').value;
+function renderList(){const r=range(),q=$('#q').value.trim().toLowerCase(),t=$('#fType').value,ac=ui.pendAcct!=null?ui.pendAcct:$('#fAcct').value;ui.pendAcct=null;
   $('#fAcct').innerHTML='<option value="">All accounts</option>'+S.accts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');$('#fAcct').value=ac;
   const list=E.filter(e=>within(e,r)&&(!t||e.kind===t)&&(!ac||e.acct===ac||e.to===ac)&&(!q||[e.cat,e.note,e.person,KL[e.kind],aName(e.acct),aName(e.to)].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>a.date===b.date?(b.ts||0)-(a.ts||0):a.date<b.date?1:-1);
-  $('#listTitle').textContent='Entries · '+pName();let last='',h='';
+  const RB={};if(ac&&A(ac)){let b=+A(ac).start||0;[...E].sort((a,b)=>a.date===b.date?(a.ts||0)-(b.ts||0):a.date<b.date?-1:1).forEach(e=>{const d=eff(e,ac);if(d){b+=d;RB[e.id]=b}})}
+  $('#listTitle').textContent='Entries · '+(ac&&A(ac)?A(ac).name+' · ':'')+pName();let last='',h='';
+  if(ac&&A(ac)){const a=A(ac),cr=a.type==='credit',nb=balance(ac,'9999-12-31');h+=`<p class="small" style="margin:0 0 8px">${esc(a.name)} now: <b>${esc(money(cr?-nb:nb,a.cur))}</b>${cr?' owed':''}. Each entry shows the balance after it. ${+a.start?'Starting balance in Settings: '+esc(money(cr?-a.start:+a.start,a.cur))+'.':''}</p>`}
   for(const e of list.slice(0,ui.shown)){if(e.date!==last){last=e.date;const d=new Date(e.date+'T00:00');h+=`<div class="day">${DOW[d.getDay()]}, ${fmtD(e.date)}</div>`}
     const neutral=e.kind==='pay'||e.kind==='xfer'||e.kind==='open';
     h+=`<button class="item" data-ed="${esc(e.id)}"><span><span class="tag">${KL[e.kind]}</span>${e.sample?'<span class="tag">sample</span>':''}</span><span class="a ${inK(e)?'in':neutral?'':'out'}">${inK(e)?'+':neutral?'':'−'}${esc(money(e.amount,aCur(e.acct)))}</span>
-      <span class="d">${esc(describe(e))}${e.note?' · '+esc(e.note):''}${Q.some(o=>o.id===e.id)?' · waiting to sync':''}</span></button>`}
+      <span class="d">${esc(describe(e))}${e.note?' · '+esc(e.note):''}${ac&&RB[e.id]!=null?` · <b${A(ac).type!=="credit"&&RB[e.id]<-0.004?' style="color:#d4303b"':''}>${esc(A(ac).name)} after: ${esc(money(A(ac).type==='credit'?-RB[e.id]:RB[e.id],A(ac).cur))}</b>`:''}${Q.some(o=>o.id===e.id)?' · waiting to sync':''}</span></button>`}
   $('#rows').innerHTML=h||`<p class="empty">${E.length?'Nothing matches. Change the month on Home or the filters.':'No entries yet. Tap + to add one.'}</p>`;
   $('#more').innerHTML=list.length>ui.shown?`<button class="btn" id="moreBtn" style="margin-top:12px">Show more</button>`:'';
   $('#skipped').textContent=skipped.length?'Rows in your sheet I could not read (check Date, Type, Amount): '+skipped.slice(0,15).join(', '):''}
