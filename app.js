@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.6';
+const VERSION='2.11.7';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -260,7 +260,7 @@ function parts(e){const p=e.plan||{n:1,now:false},n=Math.max(1,p.n||1),base=Math
 function schedule(id){return E.filter(e=>e.kind==='out'&&e.acct===id).flatMap(parts).sort((a,b)=>a.due<b.due?-1:1)}
 const monthEnd=ym=>{const[y,m]=ym.split('-').map(Number);return iso(new Date(y,m,0))};
 function cardPlan(id){const sch=schedule(id),ym=today().slice(0,7),end=monthEnd(ym),a=A(id);
-  const dueTo=sch.filter(x=>x.due<=end).reduce((s,x)=>s+x.amt,0)+(+a.start<0?-a.start:0),paidTo=E.filter(e=>e.kind==='pay'&&e.to===id&&e.date<=end).reduce((s,e)=>s+recvOf(e),0);
+  const dueTo=sch.filter(x=>x.due<=end).reduce((s,x)=>s+x.amt,0)+(+a.start<0?-a.start:0)+E.filter(e=>e.kind==='open'&&e.acct===id&&e.date<=end).reduce((s,e)=>s+e.amount,0),paidTo=E.filter(e=>e.kind==='pay'&&e.to===id&&e.date<=end).reduce((s,e)=>s+recvOf(e),0);
   const paidThis=E.filter(e=>e.kind==='pay'&&e.to===id&&e.date.startsWith(ym)).reduce((s,e)=>s+recvOf(e),0);
   let extra=Math.max(0,paidTo-dueTo);const fut={};for(const x of sch){if(x.due<=end)continue;const k=x.due.slice(0,7);let v=x.amt;const u=Math.min(extra,v);extra-=u;v-=u;fut[k]=(fut[k]||0)+v}
   return{dueNow:Math.max(0,Math.round((dueTo-paidTo)*100)/100),paidThis,fut,sch}}
@@ -461,7 +461,7 @@ async function doSync(loud){if(!S.syncUrl||sync.busy||!navigator.onLine){if(loud
   let sent=0;try{while(Q.length){const o=Q[0];await sCall(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
       Q.shift();saveQ();sent++}
     const j=await sCall(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now());
-    const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e])),ids=new Set(fresh.map(e=>e.id)),keepLocal=E.filter(e=>!e.sample&&!ids.has(e.id));if(keepLocal.length)snap('before sync');E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(keepLocal,E.filter(e=>e.sample));saveE();if(keepLocal.length){keepLocal.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}const rf=rowFix.length?E.filter(e=>rowFix.includes(e.id)):[];if(rf.length&&!sync.rf){sync.rf=1;rf.forEach(e=>Q.push({action:'update',id:e.id,row:toRow(e)}));saveQ()}if(repairLkr()||rf.length)setTimeout(()=>doSync(false),500);
+    const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e])),ids=new Set(fresh.map(e=>e.id)),keepLocal=E.filter(e=>!e.sample&&!ids.has(e.id));if(keepLocal.length)snap('before sync');E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(keepLocal,E.filter(e=>e.sample));saveE();if(keepLocal.length){keepLocal.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}const rf=rowFix.length?E.filter(e=>rowFix.includes(e.id)):[];if(rf.length&&!sync.rf){sync.rf=1;rf.forEach(e=>Q.push({action:'update',id:e.id,row:toRow(e)}));saveQ()}if(fixTabby()|repairLkr()||rf.length)setTimeout(()=>doSync(false),500);
     sync.at=Date.now();LSset('mb-syncat',sync.at);sync.err='';sync.rows=(j.rows||[]).length;if(loud)toast('✅ Synced with your Google Sheet'+(sent?' · sent '+sent:'')+' · '+sync.rows+' rows in the sheet')}
   catch(x){const m=x&&x.message||'';sync.err=SYNC_ERR[m]||m||'Unknown problem';if(loud)toast('Sync failed. See Settings > Google Sheet sync.')}
   finally{sync.busy=false;render()}}
@@ -488,6 +488,15 @@ function repairLkr(){const fix=[];let lk=banks('LKR')[0];
     E.forEach(e=>{if(LK_IDS.includes(e.id)&&aCur(e.acct)!=='LKR'){e.acct=lk.id;fix.push(e)}
       if(e.kind==='xfer'&&e.to&&e.to===e.acct&&aCur(e.acct)==='AED'){e.to=lk.id;fix.push(e)}})}
   if(!fix.length)return false;S.rep2115=1;saveS();saveE();if(S.syncUrl){fix.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}return true}
+/* one time (asked by Thushan 2 Dec): replace the two Tabby 'Balance correction' rows with clear entries */
+function fixTabby(){if(S.tab2117)return false;const a=E.find(e=>e.id==='mx5o0lz47oulyd'),b=E.find(e=>e.id==='mx5o4dtk89lw97');
+  if(!a||!b||Math.abs(a.amount+b.amount-1263.28)>0.01)return false;const tb=a.acct;snap('before Tabby fix');
+  E=E.filter(e=>e!==a&&e!==b);
+  const add=[{id:'tabfix1',date:'2026-11-29',kind:'open',amount:1080.13,acct:tb,to:'',recv:0,cat:'',person:'',note:'Tabby bill owed before salary (paid 30 Nov)',ts:1},
+    {id:'tabfix2',date:'2026-12-01',kind:'open',amount:172.15,acct:tb,to:'',recv:0,cat:'',person:'',note:'Tabby purchases 25 Nov to 1 Dec',ts:2},
+    {id:'tabfix3',date:'2026-12-02',kind:'out',amount:11,acct:tb,to:'',recv:0,cat:'Shopping',person:'',note:'Tabby purchase',ts:3}].filter(x=>!E.some(e=>e.id===x.id));
+  E.push(...add);S.tab2117=1;saveS();saveE();
+  if(S.syncUrl){Q=Q.filter(o=>o.id!==a.id&&o.id!==b.id);Q.push({action:'delete',id:a.id,row:toRow(a)},{action:'delete',id:b.id,row:toRow(b)});add.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}return true}
 /* one time: keep ONE AED bank (ADCB) and ONE LKR bank (Sampath Bank); move every entry of the duplicates into it */
 function mergeBanks(){if(S.merged2114)return;snap('before account merge');const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
   [['AED',AED_RE,'ADCB','aed'],['LKR',LKR_RE,'Sampath Bank','lkr']].forEach(([cur,re,nm,defId])=>{
@@ -497,7 +506,7 @@ function mergeBanks(){if(S.merged2114)return;snap('before account merge');const 
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();repairLkr();
+mergeBanks();repairLkr();fixTabby();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
