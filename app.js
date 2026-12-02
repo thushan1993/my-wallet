@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.1';
+const VERSION='2.11.2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -11,7 +11,7 @@ const DEF_ACCTS=[{id:'aed',name:'ADCB',cur:'AED',type:'bank',start:0},{id:'lkr',
 const DEF={rate:90,accts:DEF_ACCTS,
   catsOut:['Food & groceries','Rent','WiFi','DU bill','Online shopping','Online settlements','Amma / family','Sri Lanka home','Transport','Shopping','Health','Eating out','Other'],
   catsIn:['Salary','Bonus','Freelance','Gifts','Refunds','Other'],syncUrl:'',syncKey:''};
-let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.catsOut)&&S.catsOut.includes('Wife online purchases'))S.catsOut=S.catsOut.map(c=>c==='Wife online purchases'?'Online shopping':c).filter((c,i,a)=>a.indexOf(c)===i);if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.id==='aed'&&a.name==='AED Card')a.name='ADCB';if(a.id==='lkr'&&a.name==='LKR Bank')a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
+let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.catsOut)&&S.catsOut.includes('Wife online purchases'))S.catsOut=S.catsOut.map(c=>c==='Wife online purchases'?'Online shopping':c).filter((c,i,a)=>a.indexOf(c)===i);if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.type!=='credit'&&/^\s*aed\s*(card|bank|account)?\s*$/i.test(a.name||''))a.name='ADCB';if(a.type!=='credit'&&/^\s*lkr\s*(card|bank|account)?\s*$/i.test(a.name||''))a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
 let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,note,ts,sample?}
 let Q=LSget('mb-queue',[]);
 let skipped=[];
@@ -478,5 +478,5 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navig
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&swReg)swReg.update().catch(()=>{})})}
 $('#upd').onclick=async()=>{toast('Checking for update…');try{if(swReg)await swReg.update();const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-doSync(false);
+saveS();doSync(false);
 }
