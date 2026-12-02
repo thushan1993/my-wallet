@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.3';
+const VERSION='2.11.4';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -36,7 +36,9 @@ const aCur=id=>(A(id)||{cur:'AED'}).cur;
 const banks=c=>S.accts.filter(a=>a.type==='bank'&&(!c||a.cur===c));
 const credits=()=>S.accts.filter(a=>a.type==='credit');
 const firstBank=c=>(banks(c)[0]||banks()[0]||S.accts[0]).id;
+const AED_RE=/^\s*(aed\s*(card|bank|account)?|adcb.*)\s*$/i,LKR_RE=/^\s*(lkr\s*(card|bank|account)?|sampath.*)\s*$/i;
 function acctByName(name,cur){name=String(name||'').trim();if(!name)return null;const a=S.accts.find(x=>x.name.toLowerCase()===name.toLowerCase());if(a)return a.id;
+  if(AED_RE.test(name)&&banks('AED').length)return firstBank('AED');if(LKR_RE.test(name)&&banks('LKR').length)return firstBank('LKR');
   const id='a'+uid();S.accts.push({id,name,cur:cur||'AED',type:/tabby|card|credit|tamara/i.test(name)?'credit':'bank',start:0});saveS();return id}
 
 /* migrate entries from version 1 (kinds tbuy/tpay/xfer with cur) */
@@ -471,6 +473,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 let tt;function toast(msg,undo){$('#toastMsg').textContent=msg;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo&&undo();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?6000:4500)}
 
 /* ---------- start ---------- */
+/* one time: keep ONE AED bank (ADCB) and ONE LKR bank (Sampath Bank); move every entry of the duplicates into it */
+function mergeBanks(){if(S.merged2114)return;const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
+  [['AED',AED_RE,'ADCB','aed'],['LKR',LKR_RE,'Sampath Bank','lkr']].forEach(([cur,re,nm,defId])=>{
+    const g=S.accts.filter(a=>a.cur===cur&&(a.type==='bank'||re.test(a.name))&&!/tabby|tamara|credit/i.test(a.name));if(!g.length)return;
+    const keep=g.slice().sort((a,b)=>cnt(b.id)-cnt(a.id)||(a.id===defId?-1:b.id===defId?1:0))[0];
+    g.filter(a=>a!==keep).forEach(a=>{keep.start=(+keep.start||0)+(+a.start||0);
+      E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
+    keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
+  S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
+mergeBanks();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
