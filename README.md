@@ -39,7 +39,7 @@ Accounts (Settings > Accounts): **AED Card**, **LKR Bank**, **Tabby** (credit ca
 - Salary: **Income** into AED Card.
 - Last month's Tabby bill: **Card payment** from AED Card to Tabby.
 - Money sent home: **Transfer** from AED Card to LKR Bank. Put the rupees that arrived in *Amount received*.
-- Bills (WiFi, DU), wife's online orders, online settlements: **Expense** paid with AED Card.
+- Bills (WiFi, DU), online shopping, online settlements: **Expense** paid with AED Card.
 - Shopping with Tabby: **Expense** paid with Tabby. It is added to "Tabby to pay".
 - Money to Amma: **Expense** from LKR Bank, category "Amma / family".
 - Loans: **Loan given** / **Loan repaid** from the right account, with the person's name.

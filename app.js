@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.11.0';
+const VERSION='2.11.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -9,9 +9,9 @@ const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 /* ---------- state ---------- */
 const DEF_ACCTS=[{id:'aed',name:'ADCB',cur:'AED',type:'bank',start:0},{id:'lkr',name:'Sampath Bank',cur:'LKR',type:'bank',start:0},{id:'tabby',name:'Tabby',cur:'AED',type:'credit',start:0}];
 const DEF={rate:90,accts:DEF_ACCTS,
-  catsOut:['Food & groceries','Rent','WiFi','DU bill','Wife online purchases','Online settlements','Amma / family','Sri Lanka home','Transport','Shopping','Health','Eating out','Other'],
+  catsOut:['Food & groceries','Rent','WiFi','DU bill','Online shopping','Online settlements','Amma / family','Sri Lanka home','Transport','Shopping','Health','Eating out','Other'],
   catsIn:['Salary','Bonus','Freelance','Gifts','Refunds','Other'],syncUrl:'',syncKey:''};
-let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.id==='aed'&&a.name==='AED Card')a.name='ADCB';if(a.id==='lkr'&&a.name==='LKR Bank')a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
+let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.catsOut)&&S.catsOut.includes('Wife online purchases'))S.catsOut=S.catsOut.map(c=>c==='Wife online purchases'?'Online shopping':c).filter((c,i,a)=>a.indexOf(c)===i);if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.id==='aed'&&a.name==='AED Card')a.name='ADCB';if(a.id==='lkr'&&a.name==='LKR Bank')a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
 let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,note,ts,sample?}
 let Q=LSget('mb-queue',[]);
 let skipped=[];
@@ -382,13 +382,13 @@ function sampleEntries(){const aed=firstBank('AED'),lkr=firstBank('LKR'),tab=(cr
     mk(y,m,1,'in',4800,aed,{cat:'Salary',note:'Monthly salary'});
     const bonus=m===6?1500:0;if(bonus)mk(y,m,1,'in',bonus,aed,{cat:'Bonus',note:'Mid-year bonus'});
     mk(y,m,1,'pay',prevTabby,aed,{to:tab,note:'Last month Tabby bill'});
-    const wifi=150,du=R(100,170),wife=R(80,300),online=R(30,150);
+    const wifi=150,du=R(100,170),shopO=R(80,300),online=R(30,150);
     const loanOut=m===1?300:m===7?250:0,loanBack=(m===3||m===4)?150:m===9?250:0;
-    const borrow=m===5?600:0,repay=(m===7||m===8)?200:0;const room=4800+bonus+borrow-prevTabby-(wifi+du+wife+online)-loanOut-repay-R(80,260);
+    const borrow=m===5?600:0,repay=(m===7||m===8)?200:0;const room=4800+bonus+borrow-prevTabby-(wifi+du+shopO+online)-loanOut-repay-R(80,260);
     const send=Math.max(2000,Math.min(3200+bonus,Math.floor(room/100)*100)),rt=Math.round((88.5+rnd()*3)*100)/100;
     mk(y,m,2,'xfer',send,aed,{to:lkr,recv:Math.round(send*rt),note:'Rate '+rt});
     mk(y,m,3,'out',wifi,aed,{cat:'WiFi',note:'Home WiFi'});mk(y,m,5,'out',du,aed,{cat:'DU bill',note:'Mobile'});
-    mk(y,m,10,'out',wife,aed,{cat:'Wife online purchases',note:'Noon / Amazon order'});mk(y,m,12,'out',online,aed,{cat:'Online settlements',note:'Online payment'});
+    mk(y,m,10,'out',shopO,aed,{cat:'Online shopping',note:'Noon / Amazon order'});mk(y,m,12,'out',online,aed,{cat:'Online settlements',note:'Online payment'});
     if(m===1)mk(y,m,8,'lout',300,aed,{person:'Nimal',note:'Loan in Dubai'});if(m===3||m===4)mk(y,m,20,'lin',150,aed,{person:'Nimal',note:'Paid back'});
     if(m===7)mk(y,m,9,'lout',250,aed,{person:'Ruwan',note:'Loan in Dubai'});if(m===9)mk(y,m,18,'lin',250,aed,{person:'Ruwan',note:'Paid back'});
     if(borrow)mk(y,m,4,'bin',borrow,aed,{person:'Saman',note:'Borrowed for car repair'});if(repay)mk(y,m,25,'bout',repay,aed,{person:'Saman',note:'Paid back'});
