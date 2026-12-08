@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.14.2';
+const VERSION='2.14.3';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -226,7 +226,7 @@ function renderMore(){
     return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(Math.min(+a.limit,+a.limit-owed),a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
       <span class="s">Due this month: <b>${esc(money(cp.dueNow,a.cur))}</b>${cp.paidThis?' (already paid '+esc(money(cp.paidThis,a.cur))+')':''} · bought this month ${esc(money(bought,a.cur))}</span></div>
       ${fk.length?`<table class="mini" style="margin-top:6px"><tr><th>Coming months</th><th class="num">To pay</th></tr>${fk.map(k=>{const[y,m]=k.split('-');return`<tr><td>${MONL[m-1]} ${y}</td><td class="num">${esc(money(cp.fut[k],a.cur))}</td></tr>`}).join('')}</table>`:''}
-      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${x.e.person?'<b>For '+esc(x.e.person)+'</b>':'<b>Mine</b>'} · ${esc(x.e.cat||x.e.note||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[x.ps.length-1].amt,a.cur))}${x.nx?' · next '+esc(fmtD(x.nx.due)):''}</div>`).join('')}`:''}
+      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${x.e.person?'<b>For '+esc(x.e.person)+'</b>':'<b>Mine</b>'} · ${esc(x.e.cat&&x.e.cat!=='Online shopping'?x.e.cat:(x.e.note||x.e.cat||'Purchase'))}<br><b>${x.left} × ${esc(money(x.ps[0].amt,a.cur))} left to pay</b>${x.nx?' · next '+esc(fmtD(x.nx.due)):''}</div>`).join('')}`:''}
       <div class="row" style="justify-content:flex-start;margin:10px 0 16px"><button class="btn" data-quick="out" data-from="${esc(a.id)}">+ Buy with ${esc(a.name)}</button>${cp.dueNow>0.004?`<button class="btn pk" data-quick="pay" data-to="${esc(a.id)}" data-amt="${cp.dueNow}">Pay ${esc(money(cp.dueNow,a.cur))} now</button>`:''}</div>`}).join('')
     :'<p class="empty">No credit cards. Add one in Settings → Accounts.</p>';
   const isFr=e=>e.kind==='out'&&e.person&&A(e.acct)&&A(e.acct).type==='credit';
@@ -260,7 +260,7 @@ function renderMore(){
 /* ---------- credit card schedule (Tabby pay-in-4 etc.) ---------- */
 function addMonths(d,k){const[y,m,dd]=d.split('-').map(Number);const last=new Date(y,m-1+k+1,0).getDate();return iso(new Date(y,m-1+k,Math.min(dd,last)))}
 const firstOfNext=d=>{const[y,m]=d.split('-').map(Number);return iso(new Date(y,m,1))};
-function parts(e){const p=e.plan||{n:1,now:false},n=Math.max(1,p.n||1),base=Math.floor(e.amount/n*100)/100;const out=[];
+function parts(e){const p=e.plan||{n:1,now:false},n=Math.max(1,p.n||1),base=Math.round(e.amount/n*100)/100;const out=[];
   for(let i=0;i<n;i++){const amt=i===n-1?Math.round((e.amount-base*(n-1))*100)/100:base;
     const due=p.first?addMonths(p.first,i):n===1&&!p.now?monthEnd(e.date.slice(0,7)):p.now?addMonths(e.date,i):addMonths(e.date,i+1);out.push({due,amt,i:i+1,n,e})}return out}
 function schedule(id){return E.filter(e=>e.kind==='out'&&e.acct===id).flatMap(parts).sort((a,b)=>a.due<b.due?-1:1)}
@@ -532,7 +532,7 @@ function addOldPlans(){if(S.old2131)return;const tb=S.accts.find(a=>a.type==='cr
 function addPriyamal(){if(S.pri2132)return;const tb=S.accts.find(a=>a.type==='credit'&&/^tabby$/i.test(a.name.trim()));if(!tb)return;
   snap('before adding Priyamal plans');const c=instAcctFor(tb.name,tb.cur);
   const add=[{id:'tabpri1',date:'2026-12-08',kind:'out',amount:224.66,owe:318.28,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'Priyamal',note:'For Priyamal: 374.45 in 6. You paid 1st part 93.62 (he owes it). 4 parts left.',plan:{n:4,now:false,first:'2027-01-10'},ts:Date.now()},
-    {id:'tabpri2',date:'2026-12-08',kind:'out',amount:683.08,owe:967.70,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'Priyamal',note:'For Priyamal: 1138.48 in 6. You paid 1st part 284.62 (he owes it). Parts 3 to 6 left.',plan:{n:4,now:false,first:'2027-01-10'},ts:Date.now()+1}].filter(x=>!E.some(e=>e.id===x.id));
+    {id:'tabpri2',date:'2026-12-08',kind:'out',amount:683.08,owe:967.70,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'Priyamal',note:'For Priyamal: 1138.48 in 6. You paid 1st part 284.62 (he owes it). 4 parts left.',plan:{n:4,now:false,first:'2027-01-10'},ts:Date.now()+1}].filter(x=>!E.some(e=>e.id===x.id));
   const nd=E.find(e=>e.id==='mxa41dqzgp4owa');if(nd&&!nd.person){nd.person='Nandu';nd.owe=nd.amount;add.push(nd)}
   E.push(...add.filter(x=>x!==nd));S.pri2132=1;saveS();saveE();if(S.syncUrl){add.forEach(e=>Q.push({action:e===nd?'update':'add',id:e.id,row:toRow(e)}));saveQ()}}
 /* Thushan 8 Dec: Priyamal's 374.45 plan has 4 parts left, not 3 */
