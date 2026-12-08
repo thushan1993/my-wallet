@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.12.1';
+const VERSION='2.13.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -11,7 +11,7 @@ const DEF_ACCTS=[{id:'aed',name:'ADCB',cur:'AED',type:'bank',start:0},{id:'lkr',
 const DEF={rate:90,accts:DEF_ACCTS,
   catsOut:['Food & groceries','Rent','WiFi','DU bill','Online shopping','Online settlements','Amma / family','Sri Lanka home','Transport','Shopping','Health','Eating out','Other'],
   catsIn:['Salary','Bonus','Freelance','Gifts','Refunds','Other'],syncUrl:'',syncKey:''};
-let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.catsOut)&&S.catsOut.includes('Wife online purchases'))S.catsOut=S.catsOut.map(c=>c==='Wife online purchases'?'Online shopping':c).filter((c,i,a)=>a.indexOf(c)===i);if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.type!=='credit'&&/^\s*aed\s*(card|bank|account)?\s*$/i.test(a.name||''))a.name='ADCB';if(a.type!=='credit'&&/^\s*lkr\s*(card|bank|account)?\s*$/i.test(a.name||''))a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
+let S={...DEF,...LSget('mb-settings',{})};if(Array.isArray(S.catsOut)&&S.catsOut.includes('Wife online purchases'))S.catsOut=S.catsOut.map(c=>c==='Wife online purchases'?'Online shopping':c).filter((c,i,a)=>a.indexOf(c)===i);if(Array.isArray(S.accts))S.accts.forEach(a=>{if(a.type!=='credit'&&/^\s*aed\s*(card|bank|account)?\s*$/i.test(a.name||''))a.name='ADCB';if(a.type!=='credit'&&/^\s*lkr\s*(card|bank|account)?\s*$/i.test(a.name||''))a.name='Sampath Bank';if(a.type==='credit'&&a.limit==null&&/tabby/i.test(a.name)&&!/installments/i.test(a.name))a.limit=5000});if(!S.intCats){S.intCats=1;[['catsIn','Bank interest']].forEach(([k,c])=>{if(Array.isArray(S[k])&&!S[k].includes(c)){const i=S[k].indexOf('Other');S[k].splice(i<0?S[k].length:i,0,c)}})}if(!Array.isArray(S.accts)||!S.accts.length)S.accts=DEF_ACCTS.map(a=>({...a}));
 let E=LSget('mb-entries',[]);   // {id,date,kind,amount,acct,to,recv,cat,person,note,ts,sample?}
 let Q=LSget('mb-queue',[]);
 let skipped=[];
@@ -223,7 +223,7 @@ function renderMore(){
     return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(Math.min(+a.limit,+a.limit-owed),a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
       <span class="s">Due this month: <b>${esc(money(cp.dueNow,a.cur))}</b>${cp.paidThis?' (already paid '+esc(money(cp.paidThis,a.cur))+')':''} · bought this month ${esc(money(bought,a.cur))}</span></div>
       ${fk.length?`<table class="mini" style="margin-top:6px"><tr><th>Coming months</th><th class="num">To pay</th></tr>${fk.map(k=>{const[y,m]=k.split('-');return`<tr><td>${MONL[m-1]} ${y}</td><td class="num">${esc(money(cp.fut[k],a.cur))}</td></tr>`}).join('')}</table>`:''}
-      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${esc(x.e.note||x.e.cat||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[0].amt,a.cur))}</div>`).join('')}`:''}
+      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${esc(x.e.cat||x.e.note||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[0].amt,a.cur))}</div>`).join('')}`:''}
       <div class="row" style="justify-content:flex-start;margin:10px 0 16px"><button class="btn" data-quick="out" data-from="${esc(a.id)}">+ Buy with ${esc(a.name)}</button>${cp.dueNow>0.004?`<button class="btn pk" data-quick="pay" data-to="${esc(a.id)}" data-amt="${cp.dueNow}">Pay ${esc(money(cp.dueNow,a.cur))} now</button>`:''}</div>`}).join('')
     :'<p class="empty">No credit cards. Add one in Settings → Accounts.</p>';
   const L={};for(const e of E)if(e.kind==='lout'||e.kind==='lin'){const n=(e.person||'Someone').trim(),k=n.toLowerCase(),c=aCur(e.acct);const p=L[k]||(L[k]={name:n,given:{AED:0,LKR:0},back:{AED:0,LKR:0},int:{AED:0,LKR:0},acct:e.acct});if(e.kind==='lout')p.given[c]+=e.amount;else{p.back[c]+=e.amount-(e.int||0);p.int[c]+=e.int||0}}
@@ -301,11 +301,11 @@ let rateSrc='rate';
 function planVal(){const v=$('#fPlan').value;if(!ui.split)return{n:1,now:false};return{n:Math.max(2,Math.min(36,Math.round(+$('#fParts').value)||4)),now:v==='now'}}
 $('#splitTgl').onclick=()=>{ui.split=!ui.split;syncPlan()};
 $('#partBtns').onclick=ev=>{const b=ev.target.closest('[data-n]');if(b){$('#fParts').value=b.dataset.n;syncPlan()}};
-function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),bank=!!a&&a.type!=='credit',on=k==='out'&&a&&(!bank||!ui.edit);$('#wPlan').hidden=!on;if(!on)return;if(bank&&ui.edit)ui.split=false;$('#wSplit').hidden=!ui.split;$('#wShop').hidden=!bank;$('#splitTgl').textContent=bank?(ui.split?'✕ No installments, pay the full amount now':'Pay in installments? (Noon, Amazon…)'):(ui.split?'✕ Don\'t split, add to the card bill':'Split into parts?');document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
+function syncPlan(){const k=ui.kind,a=A($('#fFrom').value),bank=!!a&&a.type!=='credit',on=k==='out'&&a&&(!bank||!ui.edit);$('#wPlan').hidden=!on;if(!on)return;if(bank&&ui.edit)ui.split=false;$('#wSplit').hidden=!ui.split;$('#wShop').hidden=!bank;$('#splitTgl').textContent=!bank&&!isInstAcct(a)?(ui.split?'✕ Not a split, add to the '+a.name+' card bill':'Split / installment purchase (pay in parts)'):bank?(ui.split?'✕ No installments, pay the full amount now':'Pay in installments? (Noon, Amazon…)'):(ui.split?'✕ Don\'t split, add to the card bill':'Split into parts?');document.querySelectorAll('#partBtns [data-n]').forEach(b=>b.classList.toggle('pk',+b.dataset.n===+$('#fParts').value));
   const {n,now}=planVal(),amt=+$('#fAmt').value||0;$('#wFirst').hidden=bank||!now||!!(ui.edit&&ui.edit.plan&&ui.edit.plan.now);
   const fake={amount:amt,date:$('#fDate').value||today(),plan:{n,now}},ps=amt?parts(fake):[];
   {const owe=-balance(a.id,'9999-12-31')+(ui.edit&&ui.edit.acct===a.id?-ui.edit.amount:0)+amt,lim=+a.limit||0;
-    $('#cardNote').innerHTML=bank||ui.split?'':'No money leaves your pocket now. It is added to the '+esc(a.name)+' bill, paid at month end from your salary.<br><b>'+esc(a.name)+' owed after this: '+esc(money(owe,a.cur))+'</b>'+(lim?' · limit left '+esc(money(lim-owe,a.cur)):'')}
+    $('#cardNote').innerHTML=bank?'':ui.split?'<b>Kept separate from the '+esc(a.name)+' card bill and limit.</b> You pay the 1st part now from your bank, and each other part when it is due (Cards & loans → '+esc(a.name)+' installments → Pay now).':'No money leaves your pocket now. It is added to the '+esc(a.name)+' bill, paid at month end from your salary.<br><b>'+esc(a.name)+' owed after this: '+esc(money(owe,a.cur))+'</b>'+(lim?' · limit left '+esc(money(lim-owe,a.cur)):'')}
   $('#planNote').textContent=!amt||!ui.split?'':(bank&&now?'Today from '+a.name+': '+money(ps[0].amt,a.cur)+'. Then ':'')+ps.slice(bank&&now?1:0).map(x=>fmtD(x.due).replace(/ \d{4}$/,'')+': '+money(x.amt,a.cur)).join(' · ')+(bank?' ('+(ps.length-(now?1:0))+' monthly payments left)':'')}
 ['#fPlan','#fParts','#fAmt','#fDate'].forEach(x=>$(x).addEventListener('input',syncPlan));
 function syncForm(ev){syncPlan();const k=ui.kind,fc=aCur($('#fFrom').value),tc=aCur($('#fTo').value);$('#curTag').textContent=fc;
@@ -329,6 +329,7 @@ $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.k
   if(two&&(!$('#fTo').value||$('#fTo').value===$('#fFrom').value)){toast(k==='pay'?'Add a credit card in Settings first':'Pick two different accounts');return}
   const e={id:ui.edit?ui.edit.id:uid(),date:$('#fDate').value||today(),kind:k,amount:Math.round(amt*100)/100,acct:$('#fFrom').value,to:two?$('#fTo').value:'',
     recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?($('#fCat').value==='Other'&&$('#fCatO').value.trim()?$('#fCatO').value.trim():$('#fCat').value):'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():'',note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};if(ui.edit&&ui.edit.int)e.int=ui.edit.int;
+  if(k==='out'&&A(e.acct).type==='credit'&&!isInstAcct(A(e.acct))&&ui.split&&!ui.edit){const card=A(e.acct);e.acct=instAcctFor(card.name,card.cur).id;if(!e.note)e.note=card.name+' split purchase'}
   let instBank=null;if(k==='out'&&A(e.acct).type!=='credit'&&ui.split&&!ui.edit){instBank=e.acct;const shop=$('#fShop').value.trim()||'Shop',nm=shop+' installments';
     let c=S.accts.find(x=>x.type==='credit'&&x.name.toLowerCase()===nm.toLowerCase());if(!c){c={id:'a'+uid(),name:nm,cur:A(instBank).cur,type:'credit',start:0};S.accts.push(c);saveS()}
     e.acct=c.id;if(!e.note)e.note=shop+' purchase'}
@@ -506,6 +507,16 @@ function fixTabby(){if(S.tab2117)return false;const a=E.find(e=>e.id==='mx5o0lz4
     {id:'tabfix3',date:'2026-12-02',kind:'out',amount:11,acct:tb,to:'',recv:0,cat:'Shopping',person:'',note:'Tabby purchase',ts:3}].filter(x=>!E.some(e=>e.id===x.id));
   E.push(...add);S.tab2117=1;saveS();saveE();
   if(S.syncUrl){Q=Q.filter(o=>o.id!==a.id&&o.id!==b.id);Q.push({action:'delete',id:a.id,row:toRow(a)},{action:'delete',id:b.id,row:toRow(b)});add.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}return true}
+/* split purchases never sit on a card's own bill: they get their own '<card> installments' account */
+const isInstAcct=a=>!!a&&a.type==='credit'&&/installments$/i.test(a.name);
+function instAcctFor(name,cur){const nm=name+' installments';let c=S.accts.find(x=>x.type==='credit'&&x.name.toLowerCase()===nm.toLowerCase());if(!c){c={id:'a'+uid(),name:nm,cur:cur||'AED',type:'credit',start:0};S.accts.push(c);saveS()}return c}
+/* one time (asked by Thushan 8 Dec): move split purchases off the Tabby card into 'Tabby installments' */
+function moveSplits(){if(S.split2130)return false;const mv=E.filter(e=>e.kind==='out'&&e.plan&&e.plan.n>1&&A(e.acct)&&A(e.acct).type==='credit'&&!isInstAcct(A(e.acct)));
+  const ch=[];if(mv.length){snap('before moving split purchases');mv.forEach(e=>{const card=A(e.acct),c=instAcctFor(card.name,card.cur);
+    E.forEach(x=>{if(x.kind==='pay'&&x.to===card.id&&x.link===e.id){x.to=c.id;ch.push(x)}});
+    const p1=E.find(x=>x.kind==='pay'&&x.to===card.id&&!x.link&&x.date===e.date&&e.plan.now&&Math.abs(x.amount-parts(e)[0].amt)<0.01&&/1st part/i.test(x.note||''));if(p1){p1.to=c.id;p1.link=e.id;ch.push(p1)}
+    e.acct=c.id;ch.push(e)})}
+  S.split2130=1;saveS();saveE();if(S.syncUrl&&ch.length){ch.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}return ch.length>0}
 /* one time: keep ONE AED bank (ADCB) and ONE LKR bank (Sampath Bank); move every entry of the duplicates into it */
 function mergeBanks(){if(S.merged2114)return;snap('before account merge');const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
   [['AED',AED_RE,'ADCB','aed'],['LKR',LKR_RE,'Sampath Bank','lkr']].forEach(([cur,re,nm,defId])=>{
@@ -515,7 +526,7 @@ function mergeBanks(){if(S.merged2114)return;snap('before account merge');const 
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();repairLkr();fixTabby();
+mergeBanks();repairLkr();fixTabby();moveSplits();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
