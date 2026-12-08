@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.13.0';
+const VERSION='2.13.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -258,7 +258,7 @@ function addMonths(d,k){const[y,m,dd]=d.split('-').map(Number);const last=new Da
 const firstOfNext=d=>{const[y,m]=d.split('-').map(Number);return iso(new Date(y,m,1))};
 function parts(e){const p=e.plan||{n:1,now:false},n=Math.max(1,p.n||1),base=Math.floor(e.amount/n*100)/100;const out=[];
   for(let i=0;i<n;i++){const amt=i===n-1?Math.round((e.amount-base*(n-1))*100)/100:base;
-    const due=n===1&&!p.now?monthEnd(e.date.slice(0,7)):p.now?addMonths(e.date,i):addMonths(e.date,i+1);out.push({due,amt,i:i+1,n,e})}return out}
+    const due=p.first?addMonths(p.first,i):n===1&&!p.now?monthEnd(e.date.slice(0,7)):p.now?addMonths(e.date,i):addMonths(e.date,i+1);out.push({due,amt,i:i+1,n,e})}return out}
 function schedule(id){return E.filter(e=>e.kind==='out'&&e.acct===id).flatMap(parts).sort((a,b)=>a.due<b.due?-1:1)}
 const monthEnd=ym=>{const[y,m]=ym.split('-').map(Number);return iso(new Date(y,m,0))};
 function cardPlan(id){const sch=schedule(id),ym=today().slice(0,7),end=monthEnd(ym),a=A(id);
@@ -333,7 +333,7 @@ $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.k
   let instBank=null;if(k==='out'&&A(e.acct).type!=='credit'&&ui.split&&!ui.edit){instBank=e.acct;const shop=$('#fShop').value.trim()||'Shop',nm=shop+' installments';
     let c=S.accts.find(x=>x.type==='credit'&&x.name.toLowerCase()===nm.toLowerCase());if(!c){c={id:'a'+uid(),name:nm,cur:A(instBank).cur,type:'credit',start:0};S.accts.push(c);saveS()}
     e.acct=c.id;if(!e.note)e.note=shop+' purchase'}
-  if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(e.plan.n===1&&!e.plan.now)delete e.plan}
+  if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(ui.edit&&ui.edit.plan&&ui.edit.plan.first&&e.plan.n===ui.edit.plan.n){e.plan.first=ui.edit.plan.first;e.plan.now=false}if(e.plan.n===1&&!e.plan.now)delete e.plan}
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
   let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:instBank||$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
   saveE();if(firstPay)queue('add',firstPay);if(e.recv>0&&aCur(e.acct)!==aCur(e.to)){const r=aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv;S.rate=Math.round(r*100)/100;saveS()}ui.last[k]=instBank||e.acct;LSset('mb-last',ui.last);if(!e.sample)queue(was?'update':'add',e);
@@ -438,7 +438,7 @@ function syncPill(){const p=$('#syncPill');if(!S.syncUrl){p.className='sync off'
   p.className='sync'+(sync.err?' bad':'');p.innerHTML='<i></i>'+(sync.busy?'Syncing…':sync.err?'Sync problem':Q.length?Q.length+' to sync':'Synced with Sheet')}
 $('#syncPill').onclick=()=>S.syncUrl?doSync(true):go('set');
 function toRow(e){const tc=e.to?aCur(e.to):'';return{Date:e.date,Type:KL[e.kind],Amount:e.amount,Currency:aCur(e.acct),Account:aName(e.acct),'To account':e.to?aName(e.to):'',
-  Category:e.cat||'',Person:e.person||'','LKR received':e.to&&tc!==aCur(e.acct)?recvOf(e):'',Note:e.note||'',Interest:e.int||'',Installments:e.plan&&(e.plan.n>1||e.plan.now)?e.plan.n+(e.plan.now?' (1st now)':''):'',ID:e.id}}
+  Category:e.cat||'',Person:e.person||'','LKR received':e.to&&tc!==aCur(e.acct)?recvOf(e):'',Note:e.note||'',Interest:e.int||'',Installments:e.plan&&(e.plan.n>1||e.plan.now||e.plan.first)?e.plan.n+(e.plan.now?' (1st now)':'')+(e.plan.first?' (from '+e.plan.first+')':''):'',ID:e.id}}
 function queue(action,e){if(!S.syncUrl)return;const pend=Q.find(o=>o.id===e.id&&o.action==='add');
   if(pend&&action==='update')pend.row=toRow(e);else if(pend&&action==='delete')Q=Q.filter(o=>o.id!==e.id);
   else{Q=Q.filter(o=>!(o.id===e.id&&o.action==='update'));Q.push({action,id:e.id,row:toRow(e)})}saveQ();doSync(false)}
@@ -457,8 +457,8 @@ let rowFix=[];function fromRows(rows){rowFix=[];const out=[],bad=[];rows.forEach
   if(kind==='pay'&&!to)to=(credits()[0]||{}).id;if(kind==='xfer'&&!to)to=firstBank('LKR');
   let fixedTo=false;if(kind==='xfer'&&to&&to===acct){const o=banks().find(a=>a.cur!==aCur(acct));if(o){to=o.id;fixedTo=true}}
   if((kind==='pay'||kind==='xfer')&&(!to||to===acct)){bad.push(i+2);return}
-  const inst=g('install'),pn=parseInt(inst)||0;
-  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0})});skipped=bad;return out}
+  const inst=g('install'),pn=parseInt(inst)||0,pf=(inst.match(/from (\d{4}-\d\d-\d\d)/)||[])[1];
+  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pf&&pn>=1?{plan:{n:pn,now:false,first:pf}}:kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0})});skipped=bad;return out}
 async function sCall(url,opt){let res;try{res=await fetch(url,opt)}catch(x){throw new Error('NET')}
   const t=await res.text();let j;try{j=JSON.parse(t)}catch(_){throw new Error(/accounts\.google|ServiceLogin|signin/i.test(t)?'LOGIN':'SCRIPT')}
   if(j&&j.error)throw new Error(j.error);return j}
@@ -517,6 +517,12 @@ function moveSplits(){if(S.split2130)return false;const mv=E.filter(e=>e.kind===
     const p1=E.find(x=>x.kind==='pay'&&x.to===card.id&&!x.link&&x.date===e.date&&e.plan.now&&Math.abs(x.amount-parts(e)[0].amt)<0.01&&/1st part/i.test(x.note||''));if(p1){p1.to=c.id;p1.link=e.id;ch.push(p1)}
     e.acct=c.id;ch.push(e)})}
   S.split2130=1;saveS();saveE();if(S.syncUrl&&ch.length){ch.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}return ch.length>0}
+/* one time (Thushan 8 Dec): older Tabby plans still running, parts left */
+function addOldPlans(){if(S.old2131)return;const tb=S.accts.find(a=>a.type==='credit'&&/^tabby$/i.test(a.name.trim()));if(!tb){return}
+  snap('before adding old Tabby plans');const c=instAcctFor(tb.name,tb.cur);
+  const add=[{id:'tabold1',date:'2026-12-08',kind:'out',amount:86.87,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'',note:'Older Tabby plan: last part left (86.87 also paid 30 Nov)',plan:{n:1,now:false,first:'2027-01-07'},ts:Date.now()},
+    {id:'tabold2',date:'2026-12-08',kind:'out',amount:174.54,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'',note:'Older Tabby plan: parts 3 and 4 of 4 (87.27 each; part 2 paid 30 Nov)',plan:{n:2,now:false,first:'2027-01-09'},ts:Date.now()+1}].filter(x=>!E.some(e=>e.id===x.id));
+  E.push(...add);S.old2131=1;saveS();saveE();if(S.syncUrl){add.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}}
 /* one time: keep ONE AED bank (ADCB) and ONE LKR bank (Sampath Bank); move every entry of the duplicates into it */
 function mergeBanks(){if(S.merged2114)return;snap('before account merge');const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
   [['AED',AED_RE,'ADCB','aed'],['LKR',LKR_RE,'Sampath Bank','lkr']].forEach(([cur,re,nm,defId])=>{
@@ -526,7 +532,7 @@ function mergeBanks(){if(S.merged2114)return;snap('before account merge');const 
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();repairLkr();fixTabby();moveSplits();
+mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
