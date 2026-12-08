@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.14.0';
+const VERSION='2.14.1';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -528,10 +528,14 @@ function addOldPlans(){if(S.old2131)return;const tb=S.accts.find(a=>a.type==='cr
 /* one time (Thushan 8 Dec): two plans bought for Priyamal; he owes Thushan the 1st parts and pays him each later part */
 function addPriyamal(){if(S.pri2132)return;const tb=S.accts.find(a=>a.type==='credit'&&/^tabby$/i.test(a.name.trim()));if(!tb)return;
   snap('before adding Priyamal plans');const c=instAcctFor(tb.name,tb.cur);
-  const add=[{id:'tabpri1',date:'2026-12-08',kind:'out',amount:168.51,owe:262.13,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'Priyamal',note:'For Priyamal: 374.45 in 6. You paid 1st part 93.62 (he owes it). Parts 4 to 6 left.',plan:{n:3,now:false,first:'2027-01-10'},ts:Date.now()},
+  const add=[{id:'tabpri1',date:'2026-12-08',kind:'out',amount:224.66,owe:318.28,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'Priyamal',note:'For Priyamal: 374.45 in 6. You paid 1st part 93.62 (he owes it). 4 parts left.',plan:{n:4,now:false,first:'2027-01-10'},ts:Date.now()},
     {id:'tabpri2',date:'2026-12-08',kind:'out',amount:683.08,owe:967.70,acct:c.id,to:'',recv:0,cat:'Online shopping',person:'Priyamal',note:'For Priyamal: 1138.48 in 6. You paid 1st part 284.62 (he owes it). Parts 3 to 6 left.',plan:{n:4,now:false,first:'2027-01-10'},ts:Date.now()+1}].filter(x=>!E.some(e=>e.id===x.id));
   const nd=E.find(e=>e.id==='mxa41dqzgp4owa');if(nd&&!nd.person){nd.person='Nandu';nd.owe=nd.amount;add.push(nd)}
   E.push(...add.filter(x=>x!==nd));S.pri2132=1;saveS();saveE();if(S.syncUrl){add.forEach(e=>Q.push({action:e===nd?'update':'add',id:e.id,row:toRow(e)}));saveQ()}}
+/* Thushan 8 Dec: Priyamal's 374.45 plan has 4 parts left, not 3 */
+function fixPri1(){if(S.pri2141)return;const e=E.find(x=>x.id==='tabpri1');S.pri2141=1;saveS();if(!e||e.plan.n===4)return;snap('before Priyamal fix');
+  Object.assign(e,{amount:224.66,owe:318.28,note:'For Priyamal: 374.45 in 6. You paid 1st part 93.62 (he owes it). 4 parts left.',plan:{n:4,now:false,first:'2027-01-10'}});saveE();
+  if(S.syncUrl){Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)});saveQ()}}
 /* one time: keep ONE AED bank (ADCB) and ONE LKR bank (Sampath Bank); move every entry of the duplicates into it */
 function mergeBanks(){if(S.merged2114)return;snap('before account merge');const moved=new Set(),cnt=id=>E.filter(e=>e.acct===id||e.to===id).length;
   [['AED',AED_RE,'ADCB','aed'],['LKR',LKR_RE,'Sampath Bank','lkr']].forEach(([cur,re,nm,defId])=>{
@@ -541,7 +545,7 @@ function mergeBanks(){if(S.merged2114)return;snap('before account merge');const 
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();addPriyamal();
+mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();addPriyamal();fixPri1();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
