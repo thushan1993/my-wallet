@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.14.1';
+const VERSION='2.14.2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -121,7 +121,7 @@ function renderHome(){
   $('#bal').textContent=money(close,'AED');
   $('#balChg').textContent=E.length?'Started with '+money(open,'AED')+(f.inc?' · income '+money(f.inc,'AED'):''):'Tap + to add your first entry, or load the sample year in Settings';
   // account tiles
-  $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
+  $('#nowAt').textContent=fmtD(today());$('#accts').innerHTML=S.accts.filter(a=>!(isInstAcct(a)&&balance(a.id,'9999-12-31')>-0.004)).map(a=>{const b=balance(a.id,today());const cr=a.type==='credit';
     const dn=cr?cardPlan(a.id).dueNow:0;return`<button class="acct${cr&&b<-0.004?' cr':''}" ${cr?'data-go="more"':`data-acct="${esc(a.id)}"`}><small>${esc(a.name)}</small><b>${esc(money(cr?Math.max(0,-b):b,a.cur))}</b><p>${cr?(b<-0.004?'owed · '+money(dn,a.cur)+' due this month':b>0.004?'paid '+money(b,a.cur)+' more than the purchases you added. Add the old bill in Settings > Accounts > Owed at start':'nothing owed')+(+a.limit?' · limit left '+money(Math.min(+a.limit,+a.limit+b),a.cur):''):'balance'}</p></button>`}).join('');
   // salary plan waterfall
   const other=close-open-(f.open+f.inc-f.pay-f.send-f.spend-f.lout+f.lin+f.bin-f.bout+f.intr+f.recvIn);
@@ -219,11 +219,14 @@ function renderMore(){
   $('#cards').innerHTML=credits().length?credits().map(a=>{const owed=-balance(a.id,'9999-12-31'),cp=cardPlan(a.id);
     const bought=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.date.startsWith(ym)).reduce((s,e)=>s+e.amount,0);
     const fk=Object.keys(cp.fut).filter(k=>cp.fut[k]>0.004).sort().slice(0,6);
-    const plans=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.plan&&e.plan.n>1).map(e=>{const ps=parts(e),left=ps.filter(x=>x.due>t).length;return{e,left,ps}}).filter(x=>x.left>0);
+    // payments to this card pay the parts in due-date order; a plan is gone once all its parts are paid
+    let pool=E.filter(e=>e.kind==='pay'&&e.to===a.id).reduce((s,e)=>s+recvOf(e),0);const paidP=new Set(),SCH=schedule(a.id);
+    SCH.forEach(x=>{if(pool>=x.amt-0.01){pool-=x.amt;paidP.add(x)}else pool=0});
+    const plans=E.filter(e=>e.kind==='out'&&e.acct===a.id&&e.plan&&(e.plan.n>1||e.plan.first)).map(e=>{const ps=parts(e),sch=SCH.filter(x=>x.e===e),left=sch.filter(x=>!paidP.has(x)).length;const nx=sch.find(x=>!paidP.has(x));return{e,left,ps,nx}}).filter(x=>x.left>0);
     return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(Math.min(+a.limit,+a.limit-owed),a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
       <span class="s">Due this month: <b>${esc(money(cp.dueNow,a.cur))}</b>${cp.paidThis?' (already paid '+esc(money(cp.paidThis,a.cur))+')':''} · bought this month ${esc(money(bought,a.cur))}</span></div>
       ${fk.length?`<table class="mini" style="margin-top:6px"><tr><th>Coming months</th><th class="num">To pay</th></tr>${fk.map(k=>{const[y,m]=k.split('-');return`<tr><td>${MONL[m-1]} ${y}</td><td class="num">${esc(money(cp.fut[k],a.cur))}</td></tr>`}).join('')}</table>`:''}
-      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${x.e.person?'<b>For '+esc(x.e.person)+'</b>':'<b>Mine</b>'} · ${esc(x.e.cat||x.e.note||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[0].amt,a.cur))}</div>`).join('')}`:''}
+      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${x.e.person?'<b>For '+esc(x.e.person)+'</b>':'<b>Mine</b>'} · ${esc(x.e.cat||x.e.note||'Purchase')} · ${esc(money(x.e.amount,a.cur))} in ${x.e.plan.n} · <b>${x.left} left</b> of ${esc(money(x.ps[x.ps.length-1].amt,a.cur))}${x.nx?' · next '+esc(fmtD(x.nx.due)):''}</div>`).join('')}`:''}
       <div class="row" style="justify-content:flex-start;margin:10px 0 16px"><button class="btn" data-quick="out" data-from="${esc(a.id)}">+ Buy with ${esc(a.name)}</button>${cp.dueNow>0.004?`<button class="btn pk" data-quick="pay" data-to="${esc(a.id)}" data-amt="${cp.dueNow}">Pay ${esc(money(cp.dueNow,a.cur))} now</button>`:''}</div>`}).join('')
     :'<p class="empty">No credit cards. Add one in Settings → Accounts.</p>';
   const isFr=e=>e.kind==='out'&&e.person&&A(e.acct)&&A(e.acct).type==='credit';
