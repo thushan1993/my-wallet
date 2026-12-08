@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.14.4';
+const VERSION='2.15.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -141,7 +141,7 @@ function renderHome(){
   rows.push({l:ui.period==='month'?'Left to carry forward':'Left now',v:close,tot:1,col:close<0?'#ec4647':'var(--pink)'});
   $('#wfTitle').textContent='Salary plan · '+banks('AED').map(a=>a.name).join(', ');
   $('#wfNote').textContent=ui.period==='month'?'How this month\'s salary was used, in order. Tabby purchases count when you pay the bill.':'Money in and out of your AED account.';
-  wfRows($('#wf'),rows,'AED');
+  wfRows($('#wf'),rows,'AED');renderMonthsDue();
   // LKR accounts
   const lb=banks('LKR').map(a=>a.id);
   if(lb.length){const lo=lb.reduce((s,id)=>s+(r[0]<'0001'?(+A(id).start||0):balance(id,startD)),0),lc=lb.reduce((s,id)=>s+balance(id,end),0),g=flowsFor(lb,r);
@@ -270,6 +270,15 @@ function cardPlan(id){const sch=schedule(id),ym=today().slice(0,7),end=monthEnd(
   const paidThis=E.filter(e=>e.kind==='pay'&&e.to===id&&e.date.startsWith(ym)).reduce((s,e)=>s+recvOf(e),0);
   let extra=Math.max(0,paidTo-dueTo);const fut={};for(const x of sch){if(x.due<=end)continue;const k=x.due.slice(0,7);let v=x.amt;const u=Math.min(extra,v);extra-=u;v-=u;fut[k]=(fut[k]||0)+v}
   return{dueNow:Math.max(0,Math.round((dueTo-paidTo)*100)/100),paidThis,fut,sch}}
+/* unpaid installment parts on all cards (payments pay parts in due-date order) */
+function unpaidParts(){const out=[];credits().forEach(a=>{let pool=E.filter(e=>e.kind==='pay'&&e.to===a.id).reduce((s,e)=>s+recvOf(e),0);
+  if(!isInstAcct(a))return;schedule(a.id).forEach(x=>{if(pool>=x.amt-0.01)pool-=x.amt;else{pool=0;out.push({...x,a})}})});return out}
+function renderMonthsDue(){const el=$('#mdue');if(!el)return;const U=unpaidParts(),M={};
+  U.forEach(x=>{const m=x.due.slice(0,7),who=x.e.person||'Me (Thushan)',o=M[m]||(M[m]={});o[who]=(o[who]||0)+x.amt});
+  const ms=Object.keys(M).sort().slice(0,6);el.closest('.card').hidden=!ms.length;if(!ms.length)return;
+  el.innerHTML=ms.map(m=>{const[y,mo]=m.split('-'),o=M[m],tot=Object.values(o).reduce((s,v)=>s+v,0);
+    const rows=Object.entries(o).sort((a,b)=>a[0].startsWith('Me')?-1:b[0].startsWith('Me')?1:b[1]-a[1]);
+    return`<div style="margin:0 0 14px"><div class="row" style="justify-content:space-between"><b>${MONL[mo-1]} ${y}</b><b>${esc(money(tot,'AED'))}</b></div>${rows.map(([w,v])=>`<div class="row small" style="justify-content:space-between;padding:3px 0 0 10px"><span>${esc(w)}${w.startsWith('Me')?'':' <span class="mute">(gives you)</span>'}</span><span>${esc(money(v,'AED'))}</span></div>`).join('')}</div>`}).join('')}
 function lastXfer(){const x=E.filter(e=>e.kind==='xfer'&&aCur(e.acct)==='AED'&&aCur(e.to)==='LKR'&&e.recv>0).sort((a,b)=>a.date<b.date?1:-1)[0];return x?{r:x.recv/x.amount,d:x.date}:null}
 
 /* ---------- add / edit ---------- */
