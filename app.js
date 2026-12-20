@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.15.1';
+const VERSION='2.15.2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -553,6 +553,10 @@ function fixPri2(){if(S.pri2143)return;S.pri2143=1;saveS();const ch=[];
   const want={tabpri1:{amount:374.48,owe:468.10,note:'For Priyamal: 4 x 93.62 left. You paid the 1st part 93.62 (he owes it).'},tabpri2:{amount:1138.48,owe:1423.10,note:'For Priyamal: 4 x 284.62 left. You paid the 1st part 284.62 (he owes it).'}};
   Object.entries(want).forEach(([id,w])=>{const e=E.find(x=>x.id===id);if(e&&Math.abs(e.amount-w.amount)>0.01){if(!ch.length)snap('before Priyamal fix 2');Object.assign(e,w,{plan:{n:4,now:false,first:(e.plan&&e.plan.first)||'2027-01-10'}});ch.push(e)}});
   if(!ch.length)return;saveE();if(S.syncUrl){ch.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}}
+/* Thushan 20 Dec: Tabby app shows Priyamal's next parts (93.62 + 284.62 = 378.24) due 24 Dec, not 10 Jan */
+function fixPri3(){if(S.pri2160)return;S.pri2160=1;saveS();const ch=[];
+  ['tabpri1','tabpri2'].forEach(id=>{const e=E.find(x=>x.id===id);if(e&&e.plan&&e.plan.first==='2027-01-10'){if(!ch.length)snap('before Priyamal date fix');e.plan={...e.plan,first:'2026-12-24'};ch.push(e)}});
+  if(!ch.length)return;saveE();if(S.syncUrl){ch.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}}
 /* Thushan 8 Dec: 'Online shopping' becomes 'Thushan online shopping' (own) and 'Others online shopping' (bought for friends, not his spending) */
 function splitShopping(){if(S.shop2150)return;S.shop2150=1;if(Array.isArray(S.catsOut)){S.catsOut=S.catsOut.map(c=>c==='Online shopping'?'Thushan online shopping':c);if(!S.catsOut.includes('Thushan online shopping'))S.catsOut.splice(Math.max(0,S.catsOut.indexOf('Other')),0,'Thushan online shopping');if(!S.catsOut.includes('Others online shopping'))S.catsOut.splice(S.catsOut.indexOf('Thushan online shopping')+1,0,'Others online shopping')}saveS();
   const ch=E.filter(e=>e.kind==='out'&&!e.sample&&(e.person?e.cat!=='Others online shopping':e.cat==='Online shopping'));if(!ch.length)return;snap('before splitting online shopping');
@@ -567,7 +571,7 @@ function mergeBanks(){if(S.merged2114)return;snap('before account merge');const 
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();addPriyamal();fixPri1();fixPri2();splitShopping();
+mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();addPriyamal();fixPri1();fixPri2();splitShopping();fixPri3();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;
