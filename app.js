@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.15.1';
+const VERSION='2.16.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -204,7 +204,7 @@ function renderList(){const r=ui.lday?[ui.lday,ui.lday]:range(),q=$('#q').value.
   for(const e of list.slice(0,ui.shown)){if(e.date!==last){last=e.date;const d=new Date(e.date+'T00:00');h+=`<div class="day">${DOW[d.getDay()]}, ${fmtD(e.date)}</div>`}
     const neutral=e.kind==='pay'||e.kind==='xfer'||e.kind==='open';
     h+=`<button class="item" data-ed="${esc(e.id)}"><span><span class="tag">${KL[e.kind]}</span>${e.sample?'<span class="tag">sample</span>':''}</span><span class="a ${inK(e)?'in':neutral?'':'out'}">${inK(e)?'+':neutral?'':'−'}${esc(money(e.amount,aCur(e.acct)))}</span>
-      <span class="d">${esc(describe(e))}${e.note?' · '+esc(e.note):''}${ac&&RB[e.id]!=null?` · <b${A(ac).type!=="credit"&&RB[e.id]<-0.004?' style="color:#d4303b"':''}>${esc(A(ac).name)} after: ${esc(money(A(ac).type==='credit'?-RB[e.id]:RB[e.id],A(ac).cur))}</b>`:''}${Q.some(o=>o.id===e.id)?' · waiting to sync':''}</span></button>`}
+      <span class="d">${esc(describe(e))}${e.note?' · '+esc(e.note):''}${extOf(e).map(x=>' · '+esc(extText(e,x))).join('')}${ac&&RB[e.id]!=null?` · <b${A(ac).type!=="credit"&&RB[e.id]<-0.004?' style="color:#d4303b"':''}>${esc(A(ac).name)} after: ${esc(money(A(ac).type==='credit'?-RB[e.id]:RB[e.id],A(ac).cur))}</b>`:''}${Q.some(o=>o.id===e.id)?' · waiting to sync':''}</span></button>`}
   $('#rows').innerHTML=h||`<p class="empty">${E.length?'Nothing here. Change the month or day above, or the filters.':'No entries yet. Tap + to add one.'}</p>`;
   $('#more').innerHTML=list.length>ui.shown?`<button class="btn" id="moreBtn" style="margin-top:12px">Show more</button>`:'';
   $('#skipped').textContent=skipped.length?'Rows in your sheet I could not read (check Date, Type, Amount): '+skipped.slice(0,15).join(', '):''}
@@ -226,11 +226,11 @@ function renderMore(){
     return`<div class="wfr"><span><b>${esc(a.name)}</b></span><span class="v">${owed>0.004?esc(money(owed,a.cur))+' owed':'nothing owed'}</span>${+a.limit?`<span class="s">Limit ${esc(money(+a.limit,a.cur))} · <b>left to spend ${esc(money(Math.min(+a.limit,+a.limit-owed),a.cur))}</b></span><span class="bk"><i style="left:0;width:${Math.max(0,Math.min(100,owed/a.limit*100)).toFixed(1)}%;background:#6a4ce2"></i></span>`:''}
       <span class="s">Due this month: <b>${esc(money(cp.dueNow,a.cur))}</b>${cp.paidThis?' (already paid '+esc(money(cp.paidThis,a.cur))+')':''} · bought this month ${esc(money(bought,a.cur))}</span></div>
       ${fk.length?`<table class="mini" style="margin-top:6px"><tr><th>Coming months</th><th class="num">To pay</th></tr>${fk.map(k=>{const[y,m]=k.split('-');return`<tr><td>${MONL[m-1]} ${y}</td><td class="num">${esc(money(cp.fut[k],a.cur))}</td></tr>`}).join('')}</table>`:''}
-      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${x.e.person?'<b>For '+esc(x.e.person)+'</b>':'<b>Mine</b>'} · ${esc(x.e.cat&&!/online shopping/i.test(x.e.cat)?x.e.cat:(x.e.note||x.e.cat||'Purchase'))}<br><b>${x.left} × ${esc(money(x.ps[0].amt,a.cur))} left to pay</b>${x.nx?' · next '+esc(fmtD(x.nx.due)):''}</div>`).join('')}`:''}
+      ${plans.length?`<p class="small mute" style="margin:10px 0 4px">Split payments</p>${plans.map(x=>`<div class="small" style="padding:4px 0">${x.e.person?'<b>For '+esc(x.e.person)+'</b>':'<b>Mine</b>'} · ${esc(x.e.cat&&!/online shopping/i.test(x.e.cat)?x.e.cat:(x.e.note||x.e.cat||'Purchase'))}<br><b>${x.left} × ${esc(money(x.ps[0].amt,a.cur))} left to pay</b>${x.nx?' · next '+esc(fmtD(x.nx.due)):''}${extOf(x.e).map(v=>`<div class="mute">${esc(extText(x.e,v))} <button type="button" class="link small" style="padding:4px 6px;font-size:13px" data-extundo="${esc(x.e.id)}" data-i="${v.i}" data-due="${v.due}">Undo</button></div>`).join('')}${isInstAcct(a)?`<div style="margin-top:6px"><button type="button" class="btn" data-ext="${esc(x.e.id)}">Extend due date</button></div>`:''}</div>`).join('')}`:''}
       <div class="row" style="justify-content:flex-start;margin:10px 0 16px"><button class="btn" data-quick="out" data-from="${esc(a.id)}">+ Buy with ${esc(a.name)}</button>${cp.dueNow>0.004?`<button class="btn pk" data-quick="pay" data-to="${esc(a.id)}" data-amt="${cp.dueNow}">Pay ${esc(money(cp.dueNow,a.cur))} now</button>`:''}</div>`}).join('')
     :'<p class="empty">No credit cards. Add one in Settings → Accounts.</p>';
   const isFr=e=>e.kind==='out'&&e.person&&A(e.acct)&&A(e.acct).type==='credit';
-  const L={};for(const e of E)if(e.kind==='lout'||e.kind==='lin'||isFr(e)){const n=(e.person||'Someone').trim(),k=n.toLowerCase(),c=aCur(e.acct);const p=L[k]||(L[k]={name:n,given:{AED:0,LKR:0},back:{AED:0,LKR:0},int:{AED:0,LKR:0},acct:isFr(e)?firstBank(c):e.acct,next:null});if(isFr(e)){p.given[c]+=e.owe||e.amount;const nx=parts(e).find(x=>x.due>today());if(nx&&(!p.next||nx.due<p.next.due))p.next={due:nx.due,amt:nx.amt,c}}else if(e.kind==='lout')p.given[c]+=e.amount;else{p.back[c]+=e.amount-(e.int||0);p.int[c]+=e.int||0}}
+  const L={};for(const e of E)if(e.kind==='lout'||e.kind==='lin'||isFr(e)){const n=(e.person||'Someone').trim(),k=n.toLowerCase(),c=aCur(e.acct);const p=L[k]||(L[k]={name:n,given:{AED:0,LKR:0},back:{AED:0,LKR:0},int:{AED:0,LKR:0},acct:isFr(e)?firstBank(c):e.acct,next:null});if(isFr(e)){p.given[c]+=e.owe||e.amount;const nx=parts(e).sort((a,b)=>a.due<b.due?-1:1).find(x=>x.due>today());if(nx&&(!p.next||nx.due<p.next.due))p.next={due:nx.due,amt:nx.amt,c}}else if(e.kind==='lout')p.given[c]+=e.amount;else{p.back[c]+=e.amount-(e.int||0);p.int[c]+=e.int||0}}
   const lp=Object.values(L).map(p=>({...p,out:{AED:p.given.AED-p.back.AED,LKR:p.given.LKR-p.back.LKR}})).sort((a,b)=>(b.out.AED*rate()+b.out.LKR)-(a.out.AED*rate()+a.out.LKR));
   $('#loans').innerHTML=lp.length?lp.map(p=>{const g=p.given.AED*rate()+p.given.LKR,o=p.out.AED*rate()+p.out.LKR,pct=g?Math.max(0,Math.min(100,(1-o/g)*100)):100;
     const owes=['AED','LKR'].filter(k=>p.out[k]>0.004).map(k=>money(p.out[k],k)).join(' + ');
@@ -260,9 +260,13 @@ function renderMore(){
 /* ---------- credit card schedule (Tabby pay-in-4 etc.) ---------- */
 function addMonths(d,k){const[y,m,dd]=d.split('-').map(Number);const last=new Date(y,m-1+k+1,0).getDate();return iso(new Date(y,m-1+k,Math.min(dd,last)))}
 const firstOfNext=d=>{const[y,m]=d.split('-').map(Number);return iso(new Date(y,m,1))};
+/* due date extensions of one part: plan.ext = [{i: part, was, due, fee, by}], by: me (my cost) | lent (friend pays me back) | friend (their money) */
+const extOf=(e,i)=>((e.plan&&e.plan.ext)||[]).filter(x=>!i||x.i===i).sort((a,b)=>a.due<b.due?-1:1);
+const extFeeId=(e,x)=>e.id+'-ext'+x.i+'-'+x.due;
+const extText=(e,x)=>'Date extended: '+fmtD(x.was)+' → '+fmtD(x.due)+' · '+(x.fee?'fee '+money(x.fee,aCur(e.acct))+' ('+(x.by==='friend'?'paid with '+(e.person||'friend')+"'s money":x.by==='lent'?'you paid, '+(e.person||'friend')+' owes it':'you paid')+')':'no fee');
 function parts(e){const p=e.plan||{n:1,now:false},n=Math.max(1,p.n||1),base=Math.round(e.amount/n*100)/100;const out=[];
   for(let i=0;i<n;i++){const amt=i===n-1?Math.round((e.amount-base*(n-1))*100)/100:base;
-    const due=p.first?addMonths(p.first,i):n===1&&!p.now?monthEnd(e.date.slice(0,7)):p.now?addMonths(e.date,i):addMonths(e.date,i+1);out.push({due,amt,i:i+1,n,e})}return out}
+    const due=p.first?addMonths(p.first,i):n===1&&!p.now?monthEnd(e.date.slice(0,7)):p.now?addMonths(e.date,i):addMonths(e.date,i+1);const x=extOf(e,i+1).pop();out.push({due:x?x.due:due,amt,i:i+1,n,e})}return out}
 function schedule(id){return E.filter(e=>e.kind==='out'&&e.acct===id).flatMap(parts).sort((a,b)=>a.due<b.due?-1:1)}
 const monthEnd=ym=>{const[y,m]=ym.split('-').map(Number);return iso(new Date(y,m,0))};
 function cardPlan(id){const sch=schedule(id),ym=today().slice(0,7),end=monthEnd(ym),a=A(id);
@@ -279,6 +283,37 @@ function renderMonthsDue(){const el=$('#mdue');if(!el)return;const U=unpaidParts
   el.innerHTML=ms.map(m=>{const[y,mo]=m.split('-'),o=M[m],tot=Object.values(o).reduce((s,v)=>s+v,0);
     const rows=Object.entries(o).sort((a,b)=>a[0].startsWith('Me')?-1:b[0].startsWith('Me')?1:b[1]-a[1]);
     return`<div style="margin:0 0 14px"><div class="row" style="justify-content:space-between"><b>${MONL[mo-1]} ${y}</b><b>${esc(money(tot,'AED'))}</b></div>${rows.map(([w,v])=>`<div class="row small" style="justify-content:space-between;padding:3px 0 0 10px"><span>${esc(w)}${w.startsWith('Me')?'':' <span class="mute">(gives you)</span>'}</span><span>${esc(money(v,'AED'))}</span></div>`).join('')}</div>`}).join('')}
+/* ---------- extend one part's due date (Tabby 'Extend': new date + a fee) ---------- */
+const addDays=(d,k)=>{const t=new Date(d+'T00:00');t.setDate(t.getDate()+k);return iso(t)};
+let extE=null;
+const extPart=()=>parts(extE).find(p=>p.i===+$('#xPart').value);
+function openExt(id){const e=E.find(x=>x.id===id),left=unpaidParts().filter(p=>p.e===e);if(!e||!left.length)return;extE=e;const c=aCur(e.acct),who=e.person;
+  $('#xFor').textContent=(who?'For '+who+' · ':'')+(e.note||e.cat||'Purchase');
+  $('#xPart').innerHTML=left.map(p=>`<option value="${p.i}">${esc(fmtD(p.due))} · ${esc(money(p.amt,c))}</option>`).join('');
+  $('#xFee').value='';$('#xCur').textContent=c;$('#xPaid').value=today();
+  $('#xBy').innerHTML=who?`<option value="friend">${esc(who)}'s money</option><option value="lent">I paid, ${esc(who)} owes me</option><option value="me">I paid, it is my cost</option>`:'<option value="me">I paid</option>';
+  $('#xFrom').innerHTML=opts(banks(c),firstBank(c));setExtDays(14);$('#extDlg').showModal()}
+function setExtDays(k){$('#xDue').value=addDays(extPart().due,k);syncExt()}
+function syncExt(){const p=extPart(),fee=+$('#xFee').value||0,by=$('#xBy').value,who=extE.person,d=$('#xDue').value;$('#xDue').min=addDays(p.due,1);
+  document.querySelectorAll('#xDays [data-d]').forEach(b=>b.classList.toggle('pk',addDays(p.due,+b.dataset.d)===d));
+  $('#wXBy').hidden=!fee||!who;$('#wXPay').hidden=!fee||by==='friend';
+  $('#xNote').textContent='Only this part moves. The other parts keep their dates.'+(!fee?'':by==='friend'?' The fee is kept as a note only. Your balances do not change.':by==='lent'?' The fee leaves your account and is added to what '+who+' owes you.':' The fee leaves your account and counts as your spending.')}
+$('#xDays').onclick=ev=>{const b=ev.target.closest('[data-d]');if(b)setExtDays(+b.dataset.d)};
+$('#xPart').addEventListener('input',()=>setExtDays(14));['#xDue','#xFee','#xBy'].forEach(q=>$(q).addEventListener('input',syncExt));
+$('#xCancel').onclick=()=>$('#extDlg').close();
+$('#extForm').onsubmit=ev=>{ev.preventDefault();
+  const e=E.find(x=>x.id===extE.id),p=extPart(),due=$('#xDue').value,fee=Math.round((+$('#xFee').value||0)*100)/100; // look it up again: a sync may have replaced the list
+  if(!e){$('#extDlg').close();toast('This purchase was deleted');return}
+  if(!due||due<=p.due){toast('Pick a date after '+fmtD(p.due));return}
+  const x={i:p.i,was:p.due,due,fee,by:fee&&e.person?$('#xBy').value:'me'};e.plan={...(e.plan||{n:1,now:false}),ext:[...extOf(e),x]};
+  let f=null;if(fee&&x.by!=='friend'){f={id:extFeeId(e,x),date:$('#xPaid').value||today(),kind:x.by==='lent'?'lout':'out',amount:fee,acct:$('#xFrom').value,to:'',recv:0,cat:x.by==='lent'?'':'Extension fee',person:x.by==='lent'?e.person:'',note:'Due date extension: '+(e.note||e.cat||'purchase'),ts:Date.now(),...(e.sample?{sample:true}:{})};E.push(f)}
+  saveE();if(!e.sample){queue('update',e);if(f)queue('add',f)}$('#extDlg').close();render();toast('Saved ✓ New date '+fmtD(due)+(f?' · '+aName(f.acct)+' now '+nowBal(f.acct):''),()=>undoExt(e.id,x.i,x.due))};
+function undoExt(id,i,due){const e=E.find(x=>x.id===id),x=e&&extOf(e,i).find(v=>v.due===due);if(!x)return;const f=E.find(v=>v.id===extFeeId(e,x));
+  e.plan={...e.plan,ext:extOf(e).filter(v=>v!==x)};if(!e.plan.ext.length)delete e.plan.ext;if(f)E=E.filter(v=>v!==f);
+  saveE();if(!e.sample){queue('update',e);if(f)queue('delete',f)}render()}
+let undoArm='';document.addEventListener('click',ev=>{const o=ev.target.closest('[data-ext]');if(o){openExt(o.dataset.ext);return}
+  const u=ev.target.closest('[data-extundo]');if(!u)return;const k=u.dataset.extundo+u.dataset.i+u.dataset.due;if(undoArm!==k){undoArm=k;u.textContent='Tap again to undo';setTimeout(()=>{if(undoArm===k){undoArm='';u.textContent='Undo'}},4000);return}
+  undoArm='';undoExt(u.dataset.extundo,+u.dataset.i,u.dataset.due);toast('Extension removed')});
 function lastXfer(){const x=E.filter(e=>e.kind==='xfer'&&aCur(e.acct)==='AED'&&aCur(e.to)==='LKR'&&e.recv>0).sort((a,b)=>a.date<b.date?1:-1)[0];return x?{r:x.recv/x.amount,d:x.date}:null}
 
 /* ---------- add / edit ---------- */
@@ -347,13 +382,13 @@ $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.k
   let instBank=null;if(k==='out'&&A(e.acct).type!=='credit'&&ui.split&&!ui.edit){instBank=e.acct;const shop=$('#fShop').value.trim()||'Shop',nm=shop+' installments';
     let c=S.accts.find(x=>x.type==='credit'&&x.name.toLowerCase()===nm.toLowerCase());if(!c){c={id:'a'+uid(),name:nm,cur:A(instBank).cur,type:'credit',start:0};S.accts.push(c);saveS()}
     e.acct=c.id;if(!e.note)e.note=shop+' purchase'}
-  if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(ui.edit&&ui.edit.plan&&ui.edit.plan.first&&e.plan.n===ui.edit.plan.n){e.plan.first=ui.edit.plan.first;e.plan.now=false}if(e.plan.n===1&&!e.plan.now)delete e.plan}
+  if(k==='out'&&A(e.acct).type==='credit'){e.plan=planVal();if(ui.edit&&ui.edit.plan&&ui.edit.plan.first&&e.plan.n===ui.edit.plan.n){e.plan.first=ui.edit.plan.first;e.plan.now=false}const xs=extOf(ui.edit||{}).filter(x=>x.i<=e.plan.n);if(xs.length)e.plan.ext=xs;if(e.plan.n===1&&!e.plan.now&&!e.plan.first&&!xs.length)delete e.plan}
   const was=ui.edit;if(was)E=E.map(x=>x.id===e.id?e:x);else E.push(e);
   let firstPay=null;if(!was&&e.plan&&e.plan.now){const p1=parts(e)[0];firstPay={id:uid(),date:e.date,kind:'pay',amount:p1.amt,acct:instBank||$('#fFirst').value||firstBank('AED'),to:e.acct,recv:0,cat:'',person:'',note:'1st part: '+(e.note||e.cat||'purchase'),link:e.id,ts:Date.now()+1};E.push(firstPay)}
   saveE();if(firstPay)queue('add',firstPay);if(e.recv>0&&aCur(e.acct)!==aCur(e.to)){const r=aCur(e.acct)==='AED'?e.recv/e.amount:e.amount/e.recv;S.rate=Math.round(r*100)/100;saveS()}ui.last[k]=instBank||e.acct;LSset('mb-last',ui.last);if(!e.sample)queue(was?'update':'add',e);
   resetForm();nowStrip();{const ids=[...new Set([e.acct,e.to,firstPay&&firstPay.acct].filter(Boolean))];toast((was?'Saved. ':'Saved ✓ ')+ids.map(id=>aName(id)+' now '+nowBal(id)).join(' · '))}if(was)go('list');else $('#fAmt').focus()};
-$('#fDel').onclick=()=>{const e=ui.edit;if(!e)return;const linked=E.filter(x=>x.link===e.id);E=E.filter(x=>x.id!==e.id&&x.link!==e.id);saveE();if(!e.sample){queue('delete',e);linked.forEach(x=>queue('delete',x))}resetForm();go('list');
-  toast(linked.length?'Entry and its 1st payment deleted':'Entry deleted',()=>{E.push(e,...linked);saveE();if(!e.sample){queue('add',e);linked.forEach(x=>queue('add',x))}render()})};
+$('#fDel').onclick=()=>{const e=ui.edit;if(!e)return;const fees=extOf(e).map(x=>extFeeId(e,x)),linked=E.filter(x=>x.link===e.id||fees.includes(x.id));E=E.filter(x=>x.id!==e.id&&!linked.includes(x));saveE();if(!e.sample){queue('delete',e);linked.forEach(x=>queue('delete',x))}resetForm();go('list');
+  toast(linked.length?'Entry and its linked payments deleted':'Entry deleted',()=>{E.push(e,...linked);saveE();if(!e.sample){queue('add',e);linked.forEach(x=>queue('add',x))}render()})};
 
 /* ---------- home controls ---------- */
 $('#periodSeg').onclick=e=>{const p=e.target.dataset.p;if(p){ui.period=p;render()}};
@@ -452,10 +487,10 @@ function syncPill(){const p=$('#syncPill');if(!S.syncUrl){p.className='sync off'
   p.className='sync'+(sync.err?' bad':'');p.innerHTML='<i></i>'+(sync.busy?'Syncing…':sync.err?'Sync problem':Q.length?Q.length+' to sync':'Synced with Sheet')}
 $('#syncPill').onclick=()=>S.syncUrl?doSync(true):go('set');
 function toRow(e){const tc=e.to?aCur(e.to):'';return{Date:e.date,Type:KL[e.kind],Amount:e.amount,Currency:aCur(e.acct),Account:aName(e.acct),'To account':e.to?aName(e.to):'',
-  Category:e.cat||'',Person:e.person||'','LKR received':e.to&&tc!==aCur(e.acct)?recvOf(e):'',Note:e.note||'',Interest:e.int||'',Installments:e.plan&&(e.plan.n>1||e.plan.now||e.plan.first)?e.plan.n+(e.plan.now?' (1st now)':'')+(e.plan.first?' (from '+e.plan.first+')':'')+(e.owe&&Math.abs(e.owe-e.amount)>0.004?' (friend owes '+e.owe+')':''):'',ID:e.id}}
-function queue(action,e){if(!S.syncUrl)return;const pend=Q.find(o=>o.id===e.id&&o.action==='add');
-  if(pend&&action==='update')pend.row=toRow(e);else if(pend&&action==='delete')Q=Q.filter(o=>o.id!==e.id);
-  else{Q=Q.filter(o=>!(o.id===e.id&&o.action==='update'));Q.push({action,id:e.id,row:toRow(e)})}saveQ();doSync(false)}
+  Category:e.cat||'',Person:e.person||'','LKR received':e.to&&tc!==aCur(e.acct)?recvOf(e):'',Note:e.note||'',Interest:e.int||'',Installments:e.plan&&(e.plan.n>1||e.plan.now||e.plan.first||e.plan.ext)?e.plan.n+(e.plan.now?' (1st now)':'')+(e.plan.first?' (from '+e.plan.first+')':'')+(e.owe&&Math.abs(e.owe-e.amount)>0.004?' (friend owes '+e.owe+')':'')+extOf(e).map(x=>` (part ${x.i} extended ${x.was} to ${x.due}, fee ${x.fee||0}, ${x.by})`).join(''):'',ID:e.id}}
+function queue(action,e){if(!S.syncUrl)return;const pend=Q.find(o=>o.id===e.id&&o.action==='add'&&o!==sync.cur); // sync.cur is already on its way: later changes go behind it
+  if(pend&&action==='update')pend.row=toRow(e);else if(pend&&action==='delete')Q=Q.filter(o=>o.id!==e.id||o===sync.cur);
+  else{Q=Q.filter(o=>!(o.id===e.id&&o.action==='update'&&o!==sync.cur));Q.push({action,id:e.id,row:toRow(e)})}saveQ();doSync(false)}
 function pDate(s){s=String(s||'').trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
   if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/)){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let d=a,mo=b;if(b>12&&a<=12){d=b;mo=a}if(mo<1||mo>12||d<1||d>31)return null;return y+'-'+pad(mo)+'-'+pad(d)}
   const t=Date.parse(s);return isNaN(t)?null:iso(new Date(t))}
@@ -472,7 +507,8 @@ let rowFix=[];function fromRows(rows){rowFix=[];const out=[],bad=[];rows.forEach
   let fixedTo=false;if(kind==='xfer'&&to&&to===acct){const o=banks().find(a=>a.cur!==aCur(acct));if(o){to=o.id;fixedTo=true}}
   if((kind==='pay'||kind==='xfer')&&(!to||to===acct)){bad.push(i+2);return}
   const inst=g('install'),pn=parseInt(inst)||0,po=+((inst.match(/owes ([\d.]+)/)||[])[1]||0),pf=(inst.match(/from (\d{4}-\d\d-\d\d)/)||[])[1];
-  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pf&&pn>=1?{plan:{n:pn,now:false,first:pf}}:kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...(kind==='out'&&g('person')&&pn>=1?{owe:po||Math.abs(pNum(g('amount')))}:{}),...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0})});skipped=bad;return out}
+  const ext=[...inst.matchAll(/part (\d+) extended (\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d), fee ([\d.]+), (me|lent|friend)/g)].map(m=>({i:+m[1],was:m[2],due:m[3],fee:+m[4],by:m[5]}));
+  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pf&&pn>=1?{plan:{n:pn,now:false,first:pf}}:kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...(kind==='out'&&g('person')&&pn>=1?{owe:po||Math.abs(pNum(g('amount')))}:{}),...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0});const oe=out[out.length-1];if(ext.length&&kind==='out')oe.plan={...(oe.plan||{n:pn||1,now:/1st now/i.test(inst)}),ext}});skipped=bad;return out}
 async function sCall(url,opt){let res;try{res=await fetch(url,opt)}catch(x){throw new Error('NET')}
   const t=await res.text();let j;try{j=JSON.parse(t)}catch(_){throw new Error(/accounts\.google|ServiceLogin|signin/i.test(t)?'LOGIN':'SCRIPT')}
   if(j&&j.error)throw new Error(j.error);return j}
@@ -482,13 +518,13 @@ const SYNC_ERR={NET:'Could not reach the script. Check the link ends with /exec,
   'bad key':'The secret word does not match the script. Type it exactly the same (capital and small letters matter).'};
 async function doSync(loud){if(!S.syncUrl||sync.busy||!navigator.onLine){if(loud&&!navigator.onLine)toast('No internet. Changes will sync later.');return}
   sync.busy=true;syncPill();
-  let sent=0;try{while(Q.length){const o=Q[0];await sCall(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
-      Q.shift();saveQ();sent++}
-    const j=await sCall(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now());
+  let sent=0;try{let j;do{while(Q.length){const o=sync.cur=Q[0];await sCall(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
+      Q=Q.filter(x=>x!==o);sync.cur=null;saveQ();sent++}
+    j=await sCall(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now())}while(Q.length); // changed again meanwhile: send that first, then read
     const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e])),ids=new Set(fresh.map(e=>e.id)),keepLocal=E.filter(e=>!e.sample&&!ids.has(e.id));if(keepLocal.length)snap('before sync');E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(keepLocal,E.filter(e=>e.sample));saveE();if(keepLocal.length){keepLocal.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}const rf=rowFix.length?E.filter(e=>rowFix.includes(e.id)):[];if(rf.length&&!sync.rf){sync.rf=1;rf.forEach(e=>Q.push({action:'update',id:e.id,row:toRow(e)}));saveQ()}if(fixTabby()|repairLkr()||rf.length)setTimeout(()=>doSync(false),500);
     sync.at=Date.now();LSset('mb-syncat',sync.at);sync.err='';sync.rows=(j.rows||[]).length;if(loud)toast('✅ Synced with your Google Sheet'+(sent?' · sent '+sent:'')+' · '+sync.rows+' rows in the sheet')}
   catch(x){const m=x&&x.message||'';sync.err=SYNC_ERR[m]||m||'Unknown problem';if(loud)toast('Sync failed. See Settings > Google Sheet sync.')}
-  finally{sync.busy=false;render()}}
+  finally{sync.busy=false;sync.cur=null;render()}}
 $('#sSave').onclick=()=>{const u=$('#sUrl').value.trim().replace(/\s+/g,'');if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('Paste the web app link that starts with https://script.google.com/');return}
   if(/\/dev(\?|$)/.test(u)){toast('This is the test (/dev) link. Use the Web app link that ends with /exec');return}
   if(!$('#sKey').value.trim()){toast('Type your secret word');$('#sKey').focus();return}
@@ -553,6 +589,10 @@ function fixPri2(){if(S.pri2143)return;S.pri2143=1;saveS();const ch=[];
   const want={tabpri1:{amount:374.48,owe:468.10,note:'For Priyamal: 4 x 93.62 left. You paid the 1st part 93.62 (he owes it).'},tabpri2:{amount:1138.48,owe:1423.10,note:'For Priyamal: 4 x 284.62 left. You paid the 1st part 284.62 (he owes it).'}};
   Object.entries(want).forEach(([id,w])=>{const e=E.find(x=>x.id===id);if(e&&Math.abs(e.amount-w.amount)>0.01){if(!ch.length)snap('before Priyamal fix 2');Object.assign(e,w,{plan:{n:4,now:false,first:(e.plan&&e.plan.first)||'2027-01-10'}});ch.push(e)}});
   if(!ch.length)return;saveE();if(S.syncUrl){ch.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}}
+/* Thushan 23 Dec: Priyamal's plans have 4 parts from Dec: part 3 of 6 (93.62 + 284.62) was December's (paid 23 Dec), parts 4-6 on 10 Jan, 10 Feb, 10 Mar */
+function fixPri3(){if(S.pri2160)return;S.pri2160=1;saveS();const ch=[];
+  ['tabpri1','tabpri2'].forEach(id=>{const e=E.find(x=>x.id===id);if(e&&e.plan&&e.plan.first==='2027-01-10'){if(!ch.length)snap('before Priyamal date fix');e.plan={...e.plan,first:'2026-12-10'};ch.push(e)}});
+  if(!ch.length)return;saveE();if(S.syncUrl){ch.forEach(e=>{Q=Q.filter(o=>o.id!==e.id);Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}}
 /* Thushan 8 Dec: 'Online shopping' becomes 'Thushan online shopping' (own) and 'Others online shopping' (bought for friends, not his spending) */
 function splitShopping(){if(S.shop2150)return;S.shop2150=1;if(Array.isArray(S.catsOut)){S.catsOut=S.catsOut.map(c=>c==='Online shopping'?'Thushan online shopping':c);if(!S.catsOut.includes('Thushan online shopping'))S.catsOut.splice(Math.max(0,S.catsOut.indexOf('Other')),0,'Thushan online shopping');if(!S.catsOut.includes('Others online shopping'))S.catsOut.splice(S.catsOut.indexOf('Thushan online shopping')+1,0,'Others online shopping')}saveS();
   const ch=E.filter(e=>e.kind==='out'&&!e.sample&&(e.person?e.cat!=='Others online shopping':e.cat==='Online shopping'));if(!ch.length)return;snap('before splitting online shopping');
@@ -567,7 +607,7 @@ function mergeBanks(){if(S.merged2114)return;snap('before account merge');const 
       E.forEach(e=>{if(e.acct===a.id){if(e.kind==='open'&&a.type==='credit')e.amount=-e.amount;e.acct=keep.id;moved.add(e)}if(e.to===a.id){e.to=keep.id;moved.add(e)}})});
     keep.name=nm;keep.type='bank';S.accts=S.accts.filter(x=>x===keep||!g.includes(x))});
   S.merged2114=1;saveS();saveE();if(S.syncUrl)moved.forEach(e=>{if(!e.sample&&!Q.some(o=>o.id===e.id))Q.push({action:'update',id:e.id,row:toRow(e)})});saveQ()}
-mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();addPriyamal();fixPri1();fixPri2();splitShopping();
+mergeBanks();repairLkr();fixTabby();moveSplits();addOldPlans();addPriyamal();fixPri1();fixPri2();splitShopping();fixPri3();
 resetForm();render();
 const ro=new ResizeObserver(drawTrend);ro.observe($('#trend'));
 let swReg=null;

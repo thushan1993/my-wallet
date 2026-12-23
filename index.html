@@ -28,6 +28,8 @@
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+/* iPhone zoom: no double-tap zoom (pinch still works); fields stay at 16px or more, or Safari zooms in when they are tapped */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
 body{padding-bottom:calc(78px + var(--sb))}
 button,input,select{font:inherit;font-size:16px;color:inherit}
@@ -122,6 +124,7 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
 .tabs button[aria-current=true]{color:var(--ink);font-weight:600}
 .tabs .plus span{width:52px;height:52px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 8px 20px -6px #ff5c8a99}
 .tabs .plus svg{width:28px;height:28px}
+.dlg{border:0;border-radius:18px;padding:20px;width:min(94vw,480px);max-height:90dvh;overflow:auto;background:var(--bg);color:var(--ink)}.dlg::backdrop{background:#0a2540aa}
 .view{display:none}.view.on{display:block}
 .toast{position:fixed;left:50%;bottom:calc(92px + var(--sb));transform:translateX(-50%);background:var(--sea);color:#fff;padding:10px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:9;box-shadow:0 10px 30px #0006;max-width:92vw}
 .toast button{border:0;background:none;color:var(--sky);font-weight:600;min-height:36px}
@@ -145,7 +148,7 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
 .wfr.tot{border-bottom:0;font-weight:600}.wfr.tot .v{font-size:18px}
 .wfr .s{grid-column:1/-1;color:var(--mute);font-size:13px;margin-top:-2px}
 .amtrow{display:flex;gap:8px;align-items:center}.amtrow input{flex:1}.curtag{font-weight:600;font-size:18px;color:var(--mute);min-width:44px}
-.in.sm{min-height:38px;width:auto;font-size:15px}
+.in.sm{min-height:38px;width:auto}
 .ac{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr);gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
 .ac .full{grid-column:1/-1;display:flex;gap:8px;align-items:end}.ac .full label{flex:1}
 @media(max-width:420px){.ac{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ac>label:first-child{grid-column:1/-1}}
@@ -291,6 +294,17 @@ code{font-size:13px;background:var(--soft);padding:1px 6px;border-radius:6px;ove
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Cards &amp; loans</button>
   <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
+<dialog id="extDlg" class="dlg" aria-labelledby="xTitle"><form class="f" id="extForm" autocomplete="off">
+  <div><h3 id="xTitle">Extend due date</h3><p class="small mute" id="xFor" style="margin:4px 0 0"></p></div>
+  <label>Which part?<select id="xPart"></select></label>
+  <label>New due date<input id="xDue" type="date" required></label>
+  <div class="row" id="xDays" style="justify-content:flex-start;gap:8px;margin-top:-4px"><button type="button" class="btn" data-d="7">+7 days</button><button type="button" class="btn" data-d="14">+14 days</button><button type="button" class="btn" data-d="30">+30 days</button></div>
+  <label>Extension fee (leave empty if free)<div class="amtrow"><input id="xFee" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 20"><span class="curtag" id="xCur">AED</span></div></label>
+  <label id="wXBy" hidden>Whose money paid the fee?<select id="xBy"></select></label>
+  <div class="two" id="wXPay" hidden><label>Paid from<select id="xFrom"></select></label><label>Paid on<input id="xPaid" type="date"></label></div>
+  <p class="small mute" id="xNote" style="margin:0"></p>
+  <button class="go">Save new date</button><button type="button" class="btn" id="xCancel">Cancel</button>
+</form></dialog>
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden>Undo</button></div>
 
 <script src="app.js"></script>
