@@ -43,6 +43,7 @@ Accounts (Settings > Accounts): **AED Card**, **LKR Bank**, **Tabby** (credit ca
 - Shopping with Tabby: **Expense** paid with Tabby. It is added to "Tabby to pay".
 - Money to Amma: **Expense** from LKR Bank, category "Amma / family".
 - Loans: **Loan given** / **Loan repaid** from the right account, with the person's name.
+- Installment you cannot pay on its date: **Cards & loans**, find the purchase, **Extend due date**. Pick the new date, the fee, and whose money paid the fee.
 Whatever is left in AED Card at the end of the month carries to the next month on its own.
 
 ## Backup
