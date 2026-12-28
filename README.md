@@ -34,6 +34,11 @@ The app must be on an https address before Safari can install it. The easiest wa
 After this, every entry you add on the phone goes into the sheet, and any rows you add in the sheet show up on the phone.
 Anyone who has both the link and the secret word can read your sheet, so keep them private.
 
+## Groceries on Home
+The sheet column **Bill items** holds what was on a shop bill, on the row of that expense. Separate items with `;` and end each with its price:
+`Chicken fresh 40.15; Coconut 4.95 x2; Garlic 190 g 4.95`. If the bill prints a weight, write it in the name (`Chicken fresh 1.2 kg 40.15`), and a count or size as `Eggs 30 pcs 24.95` or `Fresh milk 1 L 7.50`.
+Home then shows money and times bought for chicken, vegetables, fresh milk and so on. The items never change your spending or balances.
+
 ## How to record your month
 Accounts (Settings > Accounts): **AED Card**, **LKR Bank**, **Tabby** (credit card). You can add more cards or accounts.
 - Salary: **Income** into AED Card.

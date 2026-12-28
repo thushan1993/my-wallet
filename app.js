@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION='2.16.0';
+const VERSION='2.17.0';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -141,7 +141,7 @@ function renderHome(){
   rows.push({l:ui.period==='month'?'Left to carry forward':'Left now',v:close,tot:1,col:close<0?'#ec4647':'var(--pink)'});
   $('#wfTitle').textContent='Salary plan · '+banks('AED').map(a=>a.name).join(', ');
   $('#wfNote').textContent=ui.period==='month'?'How this month\'s salary was used, in order. Tabby purchases count when you pay the bill.':'Money in and out of your AED account.';
-  wfRows($('#wf'),rows,'AED');renderMonthsDue();
+  wfRows($('#wf'),rows,'AED');renderMonthsDue();renderGroc();
   // LKR accounts
   const lb=banks('LKR').map(a=>a.id);
   if(lb.length){const lo=lb.reduce((s,id)=>s+(r[0]<'0001'?(+A(id).start||0):balance(id,startD)),0),lc=lb.reduce((s,id)=>s+balance(id,end),0),g=flowsFor(lb,r);
@@ -283,6 +283,48 @@ function renderMonthsDue(){const el=$('#mdue');if(!el)return;const U=unpaidParts
   el.innerHTML=ms.map(m=>{const[y,mo]=m.split('-'),o=M[m],tot=Object.values(o).reduce((s,v)=>s+v,0);
     const rows=Object.entries(o).sort((a,b)=>a[0].startsWith('Me')?-1:b[0].startsWith('Me')?1:b[1]-a[1]);
     return`<div style="margin:0 0 14px"><div class="row" style="justify-content:space-between"><b>${MONL[mo-1]} ${y}</b><b>${esc(money(tot,'AED'))}</b></div>${rows.map(([w,v])=>`<div class="row small" style="justify-content:space-between;padding:3px 0 0 10px"><span>${esc(w)}${w.startsWith('Me')?'':' <span class="mute">(gives you)</span>'}</span><span>${esc(money(v,'AED'))}</span></div>`).join('')}</div>`}).join('')}
+/* ---------- groceries: what was bought, from the items of each bill ----------
+   e.items is the sheet's 'Bill items' text: "Chicken fresh 40.15; Coconut 4.95 x2; Garlic 190 g 4.95".
+   It only explains an entry that is already counted: it never changes spending or balances. */
+const GROC=[ // first match wins, so "chicken masala" is a spice and "eggplant" is a vegetable
+  ['Spices and salt',/masala|curry powder|chill?i (powder|whole|flakes)|dried chill?i|\bsalt\b|turmeric|pepper powder|cinnamon|cumin/i],
+  ['Chicken',/chicken/i],
+  ['Meat and fish',/\b(beef|mutton|lamb|fish|tuna|prawns?|shrimps?|sardines?|salmon)\b/i],
+  ['Coconut',/coconut/i,'coconut'],
+  ['Eggs',/\beggs?\b/i,'pack'],
+  ['Yogurt, cheese, milk powder',/yogh?urt|cheese|happy cow|butter|curd|laban|milk powder/i],
+  ['Fresh milk',/milk/i,'pack'],
+  ['Rice',/\brice\b/i,'pack'],
+  ['Nuts',/cashew|almond|peanut|pistachio|walnut|\bnuts?\b/i],
+  ['Fruit',/apple|banana|orange|mango|grape|papaya|melon|lemon|lime|pineapple|avocado|guava|\bpears?\b|kiwi|berr(y|ies)/i],
+  ['Vegetables',/onion|potato|tomato|cucumber|beans?\b|eggplant|brinjal|chill?i|karela|gourd|dambala|okra|garlic|ginger|carrot|cabbage|leaves|leeks?|beetroot|pumpkin|spinach|lettuce|capsicum|cauliflower|broccoli|radish|vegetable/i],
+  ['Other items',/./]];
+function billItems(e){return String(e.items||'').split(/[;\n]/).map(t=>{const m=t.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)(?:\s*[x×]\s*(\d+))?$/i);if(!m)return null;
+  const qty=+m[3]||1,w=m[1].match(/(\d+(?:\.\d+)?)\s*(kg|g)\b/i),l=m[1].match(/(\d+(?:\.\d+)?)\s*(ml|l|ltr|liters?|litres?)\b/i),pc=m[1].match(/(\d+)\s*pcs\b/i),name=m[1].trim();
+  return{name,qty,sum:+m[2]*qty,kg:w?w[1]*(w[2].toLowerCase()==='g'?.001:1)*qty:0,pcs:pc?pc[1]*qty:0,ltr:l?l[1]*(l[2].toLowerCase()==='ml'?.001:1)*qty:0,g:GROC.find(x=>x[1].test(name))}}).filter(Boolean)}
+const kgTxt=k=>k<1?Math.round(k*1000)+' g':+k.toFixed(2)+' kg';
+const times=n=>n===1?'once':n+' times';
+/* totals per group; times = number of bills it was on. kg, litres or pieces only when every line of it has one written */
+function grocSum(r){const G={};let bills=0,total=0;for(const e of E){if(e.kind!=='out'||!e.items||!within(e,r))continue;const its=billItems(e);if(!its.length)continue;bills++;
+  for(const i of its){const v=toV(i.sum,aCur(e.acct));total+=v;const g=G[i.g[0]]||(G[i.g[0]]={name:i.g[0],unit:i.g[2],items:{},...grocNew()}),k=i.name.toLowerCase(),t=g.items[k]||(g.items[k]={name:i.name,...grocNew()});
+    for(const o of[g,t]){o.v+=v;o.qty+=i.qty;o.on.add(e.id);if(i.kg)o.kg+=i.kg;else o.noKg=true;if(i.pcs)o.pcs+=i.pcs;else o.noPcs=true;if(i.ltr)o.ltr+=i.ltr;else o.noLtr=true}}}
+  return{G,bills,total}}
+const grocNew=()=>({v:0,qty:0,kg:0,noKg:false,pcs:0,noPcs:false,ltr:0,noLtr:false,on:new Set()});
+const grocOpen=new Set();
+function renderGroc(){const el=$('#groc'),card=el.closest('.card');card.hidden=!E.some(e=>e.items);if(card.hidden)return;
+  const r=range(),{G,bills,total}=grocSum(r),c=vcur(),mon=ui.period==='month';
+  $('#grocTitle').textContent='Groceries · '+pName();
+  if(!bills){$('#grocNote').textContent='';el.innerHTML='<p class="empty">No bill items for this period.</p>';return}
+  const pm=new Date(ui.y,ui.m-1,1),P=mon?grocSum([iso(pm),iso(new Date(ui.y,ui.m,0))]):null;
+  const nM=new Set(E.filter(e=>e.kind==='out'&&e.items&&within(e,r)).map(e=>e.date.slice(0,7))).size;
+  $('#grocNote').textContent=money(total,c)+' on '+bills+(bills===1?' bill':' bills')+'. Tap a line to see the items.'+(Object.values(G).some(g=>g.noKg&&/Chicken|Vegetables|Fruit/.test(g.name))?' The bills do not print kg, so this shows money and how many times you bought it.':'');
+  const L=Object.values(G).sort((a,b)=>(a.name==='Other items')-(b.name==='Other items')||b.v-a.v),max=Math.max(...L.map(g=>g.v));
+  const amt=(o,unit)=>o.kg&&!o.noKg?kgTxt(o.kg)+' · '+times(o.on.size):o.pcs&&!o.noPcs?o.pcs+(o.name==='Eggs'?' eggs':' pieces')+' · '+times(o.on.size):o.ltr&&!o.noLtr?+o.ltr.toFixed(2)+' litres · '+times(o.on.size):unit?o.qty+' '+unit+(o.qty===1?'':'s')+' · '+times(o.on.size):times(o.on.size);
+  el.innerHTML=L.map(g=>{const cmp=mon?(P.bills?MON[pm.getMonth()]+': '+money(P.G[g.name]?P.G[g.name].v:0,c):''):nM>1?'about '+money(g.v/nM,c)+' a month':'';
+    return`<details class="cat groc" data-g="${esc(g.name)}"${grocOpen.has(g.name)?' open':''}><summary><div class="lb"><span><b>${esc(g.name)}</b></span><span class="gv">${esc(money(g.v,c))}</span></div><div class="lb small"><span class="mute">${esc(amt(g,g.unit))}</span><span>${esc(cmp)}</span></div><div class="tr"><i style="width:${(g.v/max*100).toFixed(1)}%"></i></div></summary>
+      <table class="mini">${Object.values(g.items).sort((a,b)=>b.v-a.v).map(t=>`<tr><td>${esc(t.name)}${t.qty>t.on.size?' × '+t.qty:''}<div class="small mute">${esc(times(t.on.size))}</div></td><td class="num">${esc(money(t.v,c))}</td></tr>`).join('')}</table></details>`}).join('')}
+$('#groc').addEventListener('toggle',ev=>{const d=ev.target;if(d.isConnected&&d.dataset.g)grocOpen[d.open?'add':'delete'](d.dataset.g)},true);
+
 /* ---------- extend one part's due date (Tabby 'Extend': new date + a fee) ---------- */
 const addDays=(d,k)=>{const t=new Date(d+'T00:00');t.setDate(t.getDate()+k);return iso(t)};
 let extE=null;
@@ -376,7 +418,7 @@ $('#form').onsubmit=ev=>{ev.preventDefault();const amt=+$('#fAmt').value;if(ui.k
   const k=ui.kind,two=k==='pay'||k==='xfer';if(['lout','lin','bin','bout'].includes(k)&&!$('#fPer').value.trim()){$('#fPer').focus();toast('Add the person\'s name');return}
   if(two&&(!$('#fTo').value||$('#fTo').value===$('#fFrom').value)){toast(k==='pay'?'Add a credit card in Settings first':'Pick two different accounts');return}
   const e={id:ui.edit?ui.edit.id:uid(),date:$('#fDate').value||today(),kind:k,amount:Math.round(amt*100)/100,acct:$('#fFrom').value,to:two?$('#fTo').value:'',
-    recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?($('#fCat').value==='Other'&&$('#fCatO').value.trim()?$('#fCatO').value.trim():$('#fCat').value):'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():(k==='out'&&ui.edit&&ui.edit.person?ui.edit.person:''),note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};if(ui.edit&&ui.edit.int)e.int=ui.edit.int;
+    recv:two&&!$('#wRecv').hidden?(Math.abs(+$('#fRecv').value||0)||Math.round(amt*(aCur($('#fFrom').value)==='AED'?(+$('#fRate').value||defRate()):1/(+$('#fRate').value||defRate()))*100)/100):0,cat:k==='in'||k==='out'?($('#fCat').value==='Other'&&$('#fCatO').value.trim()?$('#fCatO').value.trim():$('#fCat').value):'',person:['lout','lin','bin','bout'].includes(k)?$('#fPer').value.trim():(k==='out'&&ui.edit&&ui.edit.person?ui.edit.person:''),note:$('#fNote').value.trim(),ts:ui.edit?ui.edit.ts||Date.now():Date.now()};if(ui.edit&&ui.edit.int)e.int=ui.edit.int;if(ui.edit&&ui.edit.items&&k==='out')e.items=ui.edit.items;
   {const fr=$('#fFor').value.trim();if(k==='out'&&ui.split&&fr){e.person=fr;if(e.cat!=='Others online shopping'){if(e.cat&&e.cat!=='Other'&&!/online shopping/i.test(e.cat))e.note=e.cat+(e.note?' · '+e.note:'');e.cat='Others online shopping'}if(!(ui.edit&&ui.edit.owe))e.owe=e.amount}else if(ui.edit&&ui.edit.owe&&e.person){e.owe=ui.edit.owe}}
   if(k==='out'&&A(e.acct).type==='credit'&&!isInstAcct(A(e.acct))&&ui.split&&!ui.edit){const card=A(e.acct);e.acct=instAcctFor(card.name,card.cur).id;if(!e.note)e.note=card.name+' split purchase'}
   let instBank=null;if(k==='out'&&A(e.acct).type!=='credit'&&ui.split&&!ui.edit){instBank=e.acct;const shop=$('#fShop').value.trim()||'Shop',nm=shop+' installments';
@@ -488,9 +530,11 @@ function syncPill(){const p=$('#syncPill');if(!S.syncUrl){p.className='sync off'
 $('#syncPill').onclick=()=>S.syncUrl?doSync(true):go('set');
 function toRow(e){const tc=e.to?aCur(e.to):'';return{Date:e.date,Type:KL[e.kind],Amount:e.amount,Currency:aCur(e.acct),Account:aName(e.acct),'To account':e.to?aName(e.to):'',
   Category:e.cat||'',Person:e.person||'','LKR received':e.to&&tc!==aCur(e.acct)?recvOf(e):'',Note:e.note||'',Interest:e.int||'',Installments:e.plan&&(e.plan.n>1||e.plan.now||e.plan.first||e.plan.ext)?e.plan.n+(e.plan.now?' (1st now)':'')+(e.plan.first?' (from '+e.plan.first+')':'')+(e.owe&&Math.abs(e.owe-e.amount)>0.004?' (friend owes '+e.owe+')':'')+extOf(e).map(x=>` (part ${x.i} extended ${x.was} to ${x.due}, fee ${x.fee||0}, ${x.by})`).join(''):'',ID:e.id}}
+/* 'Bill items' go to the sheet only with a new row. An update leaves the sheet's own text alone, so it can be corrected there. */
+const addRow=e=>e.items?{...toRow(e),'Bill items':e.items}:toRow(e);
 function queue(action,e){if(!S.syncUrl)return;const pend=Q.find(o=>o.id===e.id&&o.action==='add'&&o!==sync.cur); // sync.cur is already on its way: later changes go behind it
-  if(pend&&action==='update')pend.row=toRow(e);else if(pend&&action==='delete')Q=Q.filter(o=>o.id!==e.id||o===sync.cur);
-  else{Q=Q.filter(o=>!(o.id===e.id&&o.action==='update'&&o!==sync.cur));Q.push({action,id:e.id,row:toRow(e)})}saveQ();doSync(false)}
+  if(pend&&action==='update')pend.row=addRow(e);else if(pend&&action==='delete')Q=Q.filter(o=>o.id!==e.id||o===sync.cur);
+  else{Q=Q.filter(o=>!(o.id===e.id&&o.action==='update'&&o!==sync.cur));Q.push({action,id:e.id,row:action==='add'?addRow(e):toRow(e)})}saveQ();doSync(false)}
 function pDate(s){s=String(s||'').trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
   if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/)){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let d=a,mo=b;if(b>12&&a<=12){d=b;mo=a}if(mo<1||mo>12||d<1||d>31)return null;return y+'-'+pad(mo)+'-'+pad(d)}
   const t=Date.parse(s);return isNaN(t)?null:iso(new Date(t))}
@@ -508,7 +552,7 @@ let rowFix=[];function fromRows(rows){rowFix=[];const out=[],bad=[];rows.forEach
   if((kind==='pay'||kind==='xfer')&&(!to||to===acct)){bad.push(i+2);return}
   const inst=g('install'),pn=parseInt(inst)||0,po=+((inst.match(/owes ([\d.]+)/)||[])[1]||0),pf=(inst.match(/from (\d{4}-\d\d-\d\d)/)||[])[1];
   const ext=[...inst.matchAll(/part (\d+) extended (\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d), fee ([\d.]+), (me|lent|friend)/g)].map(m=>({i:+m[1],was:m[2],due:m[3],fee:+m[4],by:m[5]}));
-  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pf&&pn>=1?{plan:{n:pn,now:false,first:pf}}:kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...(kind==='out'&&g('person')&&pn>=1?{owe:po||Math.abs(pNum(g('amount')))}:{}),...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),ts:0});const oe=out[out.length-1];if(ext.length&&kind==='out')oe.plan={...(oe.plan||{n:pn||1,now:/1st now/i.test(inst)}),ext}});skipped=bad;return out}
+  if(fixedTo)rowFix.push(g('id'));out.push({...(kind==='out'&&pf&&pn>=1?{plan:{n:pn,now:false,first:pf}}:kind==='out'&&pn>1?{plan:{n:pn,now:/now/i.test(inst)}}:{}),id:g('id')||('row'+(i+2)),date,kind,amount,acct,to:kind==='pay'||kind==='xfer'?to:'',recv:Math.abs(pNum(g('lkr rec')))||0,...(kind==='out'&&g('person')&&pn>=1?{owe:po||Math.abs(pNum(g('amount')))}:{}),...((kind==='lin'||kind==='bout')&&pNum(g('interest'))>0?{int:pNum(g('interest'))}:{}),cat:g('categ'),person:g('person'),note:g('note'),...(g('bill items')?{items:g('bill items')}:{}),ts:0});const oe=out[out.length-1];if(ext.length&&kind==='out')oe.plan={...(oe.plan||{n:pn||1,now:/1st now/i.test(inst)}),ext}});skipped=bad;return out}
 async function sCall(url,opt){let res;try{res=await fetch(url,opt)}catch(x){throw new Error('NET')}
   const t=await res.text();let j;try{j=JSON.parse(t)}catch(_){throw new Error(/accounts\.google|ServiceLogin|signin/i.test(t)?'LOGIN':'SCRIPT')}
   if(j&&j.error)throw new Error(j.error);return j}
@@ -521,7 +565,7 @@ async function doSync(loud){if(!S.syncUrl||sync.busy||!navigator.onLine){if(loud
   let sent=0;try{let j;do{while(Q.length){const o=sync.cur=Q[0];await sCall(S.syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:S.syncKey,action:o.action,id:o.id,entry:o.row})});
       Q=Q.filter(x=>x!==o);sync.cur=null;saveQ();sent++}
     j=await sCall(S.syncUrl+(S.syncUrl.includes('?')?'&':'?')+'key='+encodeURIComponent(S.syncKey)+'&t='+Date.now())}while(Q.length); // changed again meanwhile: send that first, then read
-    const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e])),ids=new Set(fresh.map(e=>e.id)),keepLocal=E.filter(e=>!e.sample&&!ids.has(e.id));if(keepLocal.length)snap('before sync');E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(keepLocal,E.filter(e=>e.sample));saveE();if(keepLocal.length){keepLocal.forEach(e=>Q.push({action:'add',id:e.id,row:toRow(e)}));saveQ()}const rf=rowFix.length?E.filter(e=>rowFix.includes(e.id)):[];if(rf.length&&!sync.rf){sync.rf=1;rf.forEach(e=>Q.push({action:'update',id:e.id,row:toRow(e)}));saveQ()}if(fixTabby()|repairLkr()||rf.length)setTimeout(()=>doSync(false),500);
+    const fresh=fromRows(j.rows||[]),old=new Map(E.map(e=>[e.id,e])),ids=new Set(fresh.map(e=>e.id)),keepLocal=E.filter(e=>!e.sample&&!ids.has(e.id));if(keepLocal.length)snap('before sync');E=fresh.map(e=>{const o=old.get(e.id);return o?{...e,ts:o.ts}:e}).concat(keepLocal,E.filter(e=>e.sample));saveE();if(keepLocal.length){keepLocal.forEach(e=>Q.push({action:'add',id:e.id,row:addRow(e)}));saveQ()}const rf=rowFix.length?E.filter(e=>rowFix.includes(e.id)):[];if(rf.length&&!sync.rf){sync.rf=1;rf.forEach(e=>Q.push({action:'update',id:e.id,row:toRow(e)}));saveQ()}if(fixTabby()|repairLkr()||rf.length)setTimeout(()=>doSync(false),500);
     sync.at=Date.now();LSset('mb-syncat',sync.at);sync.err='';sync.rows=(j.rows||[]).length;if(loud)toast('✅ Synced with your Google Sheet'+(sent?' · sent '+sent:'')+' · '+sync.rows+' rows in the sheet')}
   catch(x){const m=x&&x.message||'';sync.err=SYNC_ERR[m]||m||'Unknown problem';if(loud)toast('Sync failed. See Settings > Google Sheet sync.')}
   finally{sync.busy=false;sync.cur=null;render()}}
@@ -529,7 +573,7 @@ $('#sSave').onclick=()=>{const u=$('#sUrl').value.trim().replace(/\s+/g,'');if(!
   if(/\/dev(\?|$)/.test(u)){toast('This is the test (/dev) link. Use the Web app link that ends with /exec');return}
   if(!$('#sKey').value.trim()){toast('Type your secret word');$('#sKey').focus();return}
   const first=!S.syncUrl;S.syncUrl=u;S.syncKey=$('#sKey').value.trim();saveS();
-  if(first||sync.err||!sync.at){Q=E.filter(e=>!e.sample).map(e=>({action:'add',id:e.id,row:toRow(e)}));saveQ()}doSync(true)};
+  if(first||sync.err||!sync.at){Q=E.filter(e=>!e.sample).map(e=>({action:'add',id:e.id,row:addRow(e)}));saveQ()}doSync(true)};
 $('#sOff').onclick=()=>{S.syncUrl='';Q=[];saveS();saveQ();sync.err='';render();toast('Sync turned off')};
 window.addEventListener('online',()=>doSync(false));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){now.setTime(Date.now());doSync(false)}});
