@@ -300,16 +300,16 @@ const GROC=[ // first match wins, so "chicken masala" is a spice and "eggplant" 
   ['Vegetables',/onion|potato|tomato|cucumber|beans?\b|eggplant|brinjal|chill?i|karela|gourd|dambala|okra|garlic|ginger|carrot|cabbage|leaves|leeks?|beetroot|pumpkin|spinach|lettuce|capsicum|cauliflower|broccoli|radish|vegetable/i],
   ['Other items',/./]];
 function billItems(e){return String(e.items||'').split(/[;\n]/).map(t=>{const m=t.trim().match(/^(.+?)\s+(\d+(?:\.\d+)?)(?:\s*[x×]\s*(\d+))?$/i);if(!m)return null;
-  const qty=+m[3]||1,w=m[1].match(/(\d+(?:\.\d+)?)\s*(kg|g)\b/i),pc=m[1].match(/(\d+)\s*pcs\b/i),name=m[1].trim();
-  return{name,qty,sum:+m[2]*qty,kg:w?w[1]*(w[2].toLowerCase()==='g'?.001:1)*qty:0,pcs:pc?pc[1]*qty:0,g:GROC.find(x=>x[1].test(name))}}).filter(Boolean)}
+  const qty=+m[3]||1,w=m[1].match(/(\d+(?:\.\d+)?)\s*(kg|g)\b/i),l=m[1].match(/(\d+(?:\.\d+)?)\s*(ml|l|ltr|liters?|litres?)\b/i),pc=m[1].match(/(\d+)\s*pcs\b/i),name=m[1].trim();
+  return{name,qty,sum:+m[2]*qty,kg:w?w[1]*(w[2].toLowerCase()==='g'?.001:1)*qty:0,pcs:pc?pc[1]*qty:0,ltr:l?l[1]*(l[2].toLowerCase()==='ml'?.001:1)*qty:0,g:GROC.find(x=>x[1].test(name))}}).filter(Boolean)}
 const kgTxt=k=>k<1?Math.round(k*1000)+' g':+k.toFixed(2)+' kg';
 const times=n=>n===1?'once':n+' times';
-/* totals per group; times = number of bills it was on. kg only when every line of it has a printed weight */
+/* totals per group; times = number of bills it was on. kg, litres or pieces only when every line of it has one written */
 function grocSum(r){const G={};let bills=0,total=0;for(const e of E){if(e.kind!=='out'||!e.items||!within(e,r))continue;const its=billItems(e);if(!its.length)continue;bills++;
   for(const i of its){const v=toV(i.sum,aCur(e.acct));total+=v;const g=G[i.g[0]]||(G[i.g[0]]={name:i.g[0],unit:i.g[2],items:{},...grocNew()}),k=i.name.toLowerCase(),t=g.items[k]||(g.items[k]={name:i.name,...grocNew()});
-    for(const o of[g,t]){o.v+=v;o.qty+=i.qty;o.on.add(e.id);if(i.kg)o.kg+=i.kg;else o.noKg=true;if(i.pcs)o.pcs+=i.pcs;else o.noPcs=true}}}
+    for(const o of[g,t]){o.v+=v;o.qty+=i.qty;o.on.add(e.id);if(i.kg)o.kg+=i.kg;else o.noKg=true;if(i.pcs)o.pcs+=i.pcs;else o.noPcs=true;if(i.ltr)o.ltr+=i.ltr;else o.noLtr=true}}}
   return{G,bills,total}}
-const grocNew=()=>({v:0,qty:0,kg:0,noKg:false,pcs:0,noPcs:false,on:new Set()});
+const grocNew=()=>({v:0,qty:0,kg:0,noKg:false,pcs:0,noPcs:false,ltr:0,noLtr:false,on:new Set()});
 const grocOpen=new Set();
 function renderGroc(){const el=$('#groc'),card=el.closest('.card');card.hidden=!E.some(e=>e.items);if(card.hidden)return;
   const r=range(),{G,bills,total}=grocSum(r),c=vcur(),mon=ui.period==='month';
@@ -319,7 +319,7 @@ function renderGroc(){const el=$('#groc'),card=el.closest('.card');card.hidden=!
   const nM=new Set(E.filter(e=>e.kind==='out'&&e.items&&within(e,r)).map(e=>e.date.slice(0,7))).size;
   $('#grocNote').textContent=money(total,c)+' on '+bills+(bills===1?' bill':' bills')+'. Tap a line to see the items.'+(Object.values(G).some(g=>g.noKg&&/Chicken|Vegetables|Fruit/.test(g.name))?' The bills do not print kg, so this shows money and how many times you bought it.':'');
   const L=Object.values(G).sort((a,b)=>(a.name==='Other items')-(b.name==='Other items')||b.v-a.v),max=Math.max(...L.map(g=>g.v));
-  const amt=(o,unit)=>o.kg&&!o.noKg?kgTxt(o.kg)+' · '+times(o.on.size):o.pcs&&!o.noPcs?o.pcs+' pieces · '+times(o.on.size):unit?o.qty+' '+unit+(o.qty===1?'':'s')+' · '+times(o.on.size):times(o.on.size);
+  const amt=(o,unit)=>o.kg&&!o.noKg?kgTxt(o.kg)+' · '+times(o.on.size):o.pcs&&!o.noPcs?o.pcs+(o.name==='Eggs'?' eggs':' pieces')+' · '+times(o.on.size):o.ltr&&!o.noLtr?+o.ltr.toFixed(2)+' litres · '+times(o.on.size):unit?o.qty+' '+unit+(o.qty===1?'':'s')+' · '+times(o.on.size):times(o.on.size);
   el.innerHTML=L.map(g=>{const cmp=mon?(P.bills?MON[pm.getMonth()]+': '+money(P.G[g.name]?P.G[g.name].v:0,c):''):nM>1?'about '+money(g.v/nM,c)+' a month':'';
     return`<details class="cat groc" data-g="${esc(g.name)}"${grocOpen.has(g.name)?' open':''}><summary><div class="lb"><span><b>${esc(g.name)}</b></span><span class="gv">${esc(money(g.v,c))}</span></div><div class="lb small"><span class="mute">${esc(amt(g,g.unit))}</span><span>${esc(cmp)}</span></div><div class="tr"><i style="width:${(g.v/max*100).toFixed(1)}%"></i></div></summary>
       <table class="mini">${Object.values(g.items).sort((a,b)=>b.v-a.v).map(t=>`<tr><td>${esc(t.name)}${t.qty>t.on.size?' × '+t.qty:''}<div class="small mute">${esc(times(t.on.size))}</div></td><td class="num">${esc(money(t.v,c))}</td></tr>`).join('')}</table></details>`}).join('')}
